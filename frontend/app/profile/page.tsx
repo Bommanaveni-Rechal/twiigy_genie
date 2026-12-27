@@ -6,7 +6,7 @@ import { AddressPicker } from "@/components/AddressPicker";
 import { AppNav } from "@/components/AppNav";
 import { GenieStill } from "@/components/GenieStill";
 import { AllergenPicker, BudgetPicker, CityPicker, DietPicker, resolvedBudget } from "@/components/PreferenceFields";
-import { Button, Card, Notice, SectionHeading, Spinner, TextInput } from "@/components/ui";
+import { Button, Notice, Spinner, TextInput } from "@/components/ui";
 import { Me, api, token } from "@/lib/api";
 import { searchPlaces } from "@/lib/geo";
 import { authMessage, budgetChoice } from "@/lib/preferences";
@@ -126,7 +126,7 @@ export default function ProfilePage() {
     return (
       <div className="min-h-screen bg-ivory">
         <AppNav />
-        <main className="page-shell-mid py-8 pb-24">{error ? <Notice tone="error">{error}</Notice> : <Spinner label="Loading your profile." />}</main>
+        <main className="page-shell pt-4 pb-24 lg:pt-6">{error ? <Notice tone="error">{error}</Notice> : <Spinner label="Loading your profile." />}</main>
       </div>
     );
   }
@@ -134,9 +134,9 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-ivory font-sans text-ink">
       <AppNav />
-      <main className="page-shell-mid py-8 pb-24">
+      <main className="page-shell pt-4 pb-24 lg:pt-6">
       <div>
-        <header className="mb-8 flex items-start gap-3">
+        <header className="mb-5 flex items-start gap-3">
           <GenieStill pose={saved ? "thumbs" : "wave"} className="h-[clamp(3.25rem,8vw,4rem)] w-[clamp(3.25rem,8vw,4rem)] shrink-0" />
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold sm:text-3xl">Your Profile</h1>
@@ -144,9 +144,8 @@ export default function ProfilePage() {
           </div>
         </header>
 
-        <div className="space-y-4">
-          <Card>
-            <SectionHeading title="Personal information" description="Update your name, city, and address. Email stays the same." />
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <ProfileSection title="Personal information" description="Update your name, city, and address. Email stays the same." className="lg:row-span-3">
             <div className="grid gap-4 sm:grid-cols-2">
               <TextInput label="Full name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
               <TextInput label="Email" value={draft.email} readOnly />
@@ -176,27 +175,24 @@ export default function ProfilePage() {
                 }}
               />
             </div>
-          </Card>
+          </ProfileSection>
 
-          <Card>
-            <SectionHeading title="Dietary preferences" description="Genie uses this on every search and cart check." />
+          <ProfileSection title="Dietary preferences" description="Genie uses this on every search and cart check.">
             <DietPicker value={draft.diet} onChange={(diet) => setDraft({ ...draft, diet })} />
-          </Card>
+          </ProfileSection>
 
-          <Card>
-            <SectionHeading title="Allergies and restrictions" description="Selected allergens stay blocked in search, cart, and checkout." />
+          <ProfileSection title="Allergies and restrictions" description="Selected allergens stay blocked in search, cart, and checkout.">
             <AllergenPicker value={draft.allergens} onChange={(allergens) => setDraft({ ...draft, allergens })} />
-          </Card>
+          </ProfileSection>
 
-          <Card>
-            <SectionHeading title="Budget preferences" description="Default spend limit for a single order." />
+          <ProfileSection title="Budget preferences" description="Default spend limit for a single order.">
             <BudgetPicker choice={choice} custom={custom} onChoice={setChoice} onCustom={setCustom} />
             {budgetError && <p className="mt-3 text-sm text-danger">{budgetError}</p>}
             {draft.default_budget != null && <p className="mt-3 text-sm text-muted">Current saved budget: ₹{draft.default_budget}</p>}
-          </Card>
+          </ProfileSection>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+        <div className="sticky bottom-[calc(4.6rem+env(safe-area-inset-bottom))] z-10 mt-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-line bg-white p-3 lg:bottom-3">
           {error && <Notice tone="error">{error}</Notice>}
           {saved && <Notice tone="success">{saved}</Notice>}
           <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
@@ -207,5 +203,20 @@ export default function ProfilePage() {
       </div>
       </main>
     </div>
+  );
+}
+
+function ProfileSection({ title, description, children, className = "" }: {
+  title: string; description: string; children: React.ReactNode; className?: string;
+}) {
+  return (
+    <details open className={`group min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-6 ${className}`}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-semibold">{title}</h2>
+        <span aria-hidden="true" className="text-forest group-open:rotate-180">&#8964;</span>
+      </summary>
+      <p className="mb-4 text-sm text-muted">{description}</p>
+      {children}
+    </details>
   );
 }

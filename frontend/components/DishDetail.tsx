@@ -18,7 +18,7 @@ export function DishDetail({
     <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/30 p-3 sm:items-center sm:p-4">
       <button type="button" className="absolute inset-0" aria-label="Close dish details" onClick={onClose} />
       <section className="relative z-10 max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-line bg-white">
-        <DishVisual cuisine={dish.cuisine} name={dish.name} className="aspect-[16/10] h-auto w-full" />
+        <DishVisual cuisine={dish.cuisine} name={dish.name} className="relative aspect-[16/10] h-auto w-full" />
         <div className="space-y-3 p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">

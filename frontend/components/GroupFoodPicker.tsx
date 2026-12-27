@@ -148,7 +148,7 @@ export function GroupFoodPicker({
         <h2 className="font-display text-xl font-semibold">Your next craving</h2>
         <p className="mt-1 text-sm text-muted">Based on your diet, city, and what fits right now.</p>
         {suggested.length > 0 ? (
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {suggested.slice(0, 4).map((dish) => (
               <FoodCard key={dish.id} dish={dish} adding={addingId === dish.id} onOpen={() => setSelected(dish)} onAdd={() => addDish(dish)} />
             ))}
@@ -165,7 +165,7 @@ export function GroupFoodPicker({
           <h2 className="font-display text-xl font-semibold">Dishes</h2>
           <p className="text-sm text-muted">{dishes.length} dishes</p>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {dishes.slice(0, 24).map((dish) => (
             <FoodCard key={dish.id + dish.restaurant_id} dish={dish} adding={addingId === dish.id} onOpen={() => setSelected(dish)} onAdd={() => addDish(dish)} />
           ))}

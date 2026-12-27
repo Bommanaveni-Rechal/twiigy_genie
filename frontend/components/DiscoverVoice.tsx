@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { VoiceChat } from "@/components/VoiceChat";
 import { API, token } from "@/lib/api";
 import { romanizeReply } from "@/lib/romanize";
@@ -8,13 +9,13 @@ import { romanizeReply } from "@/lib/romanize";
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
 export function DiscoverVoice({
-  groupCode, cartCount, onCart, onChanged, raised = false,
+  groupCode, cartCount, onCart, onChanged, desktopSlot,
 }: {
   groupCode?: string;
   cartCount: number;
   onCart: () => void;
   onChanged: () => void;
-  raised?: boolean;
+  desktopSlot: HTMLDivElement | null;
 }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<VoiceState>("idle");
@@ -160,18 +161,25 @@ export function DiscoverVoice({
     speak("What would you like to order?");
   }
 
+  const trigger = (desktop: boolean) => (
+    <button
+      type="button"
+      className={`voice-order-trigger shrink-0 items-center justify-center gap-2 rounded-full border border-[#a8d9ae] ${desktop ? "flex h-12 bg-forest pl-1 pr-4 text-sm font-semibold text-white hover:bg-forestHover" : "flex h-12 w-12 bg-white lg:hidden"}`}
+      onClick={start}
+      aria-label="Start voice ordering"
+      title="Voice ordering"
+    >
+      <span className="grid h-full aspect-square place-items-center overflow-hidden rounded-full bg-white lg:h-10">
+        <img className="voice-order-genie w-full" src="/brand/genie-call-float.png" alt="" />
+      </span>
+      {desktop && "Voice order"}
+    </button>
+  );
+
   return (
     <>
-      {!open && (
-        <button
-          type="button"
-          className={`voice-float fixed left-[clamp(0.75rem,2vw,1rem)] z-20 grid h-[clamp(3.25rem,8vw,4rem)] w-[clamp(3.25rem,8vw,4rem)] place-items-center overflow-hidden rounded-full bg-white p-1 shadow-lg ring-2 ring-[#d7ebc4] ${raised ? "bottom-[max(8.25rem,calc(7.75rem+env(safe-area-inset-bottom)))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]"}`}
-          onClick={start}
-          aria-label="Start voice ordering"
-        >
-          <img src="/brand/genie-call-icon.png" alt="" className="h-full w-full object-contain" />
-        </button>
-      )}
+      {!open && trigger(false)}
+      {!open && desktopSlot && createPortal(trigger(true), desktopSlot)}
       {open && (
         <VoiceChat
           state={state}

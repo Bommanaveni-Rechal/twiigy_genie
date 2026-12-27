@@ -112,18 +112,18 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="min-h-screen overflow-y-auto bg-[#f7f4ec] font-sans text-ink lg:h-screen lg:overflow-hidden">
+    <main className="min-h-screen bg-[#f7f4ec] font-sans text-ink lg:h-screen lg:overflow-hidden">
       <div className="grid min-h-screen lg:h-screen lg:grid-cols-[38%_62%]">
-        <aside className="onboard-hero relative min-h-[min(320px,42vh)] overflow-hidden px-[clamp(1rem,3vw,2.5rem)] py-6 text-white lg:min-h-screen lg:py-10">
+        <aside className="onboard-hero relative lg:min-h-[320px] overflow-hidden px-[clamp(1rem,3vw,2.5rem)] py-6 text-white lg:min-h-screen lg:py-10">
           <div className="absolute inset-0 bg-[#0d3b2a]/55" />
-          <div className="relative z-10 flex h-full min-h-[280px] flex-col justify-between lg:min-h-[calc(100vh-5rem)]">
+          <div className="relative z-10 flex h-full min-h-0 flex-col justify-between lg:min-h-[calc(100vh-5rem)]">
             <p className="font-display text-lg font-semibold">Twiggy Genie</p>
-            <GenieStill pose="wave" className="mx-auto h-[clamp(6.5rem,18vw,9rem)] w-auto lg:h-64" />
-            <div className="max-w-sm">
-              <h1 className="font-display text-[clamp(1.6rem,4.5vw,3rem)] font-semibold leading-tight">
+            <GenieStill pose="wave" className="absolute right-0 top-0 mx-auto h-16 w-auto lg:static lg:h-64" />
+            <div className="max-w-sm pr-12 lg:pr-0">
+              <h1 className="font-display text-[clamp(1.4rem,3vw,3rem)] font-semibold leading-tight">
                 Every taste <span className="text-[#b7e08a]">has a story!</span>
               </h1>
-              <p className="mt-3 text-sm leading-6 text-white/90">Tell Genie what you love eating, and we’ll find dishes that match your preferences.</p>
+              <p className="mt-1 text-sm leading-5 text-white/90">Tell Genie what you love eating, and we’ll find dishes that match your preferences.</p>
             </div>
           </div>
         </aside>
@@ -147,7 +147,7 @@ export default function OnboardingPage() {
 
             <section className="mt-6">
               <SectionTitle number="1" title="Food preference" hint="Select your dietary preference." />
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
                 {DIET_CARDS.map((card) => {
                   const selected = diet === card.id;
                   return (
@@ -158,9 +158,9 @@ export default function OnboardingPage() {
                       aria-pressed={selected}
                       className={`relative rounded-2xl border p-3 text-left transition ${selected ? "border-leaf bg-mint" : "border-line bg-white hover:border-forest"}`}
                     >
-                      {selected && <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-forest text-[10px] text-white">✓</span>}
-                      <img src={card.image} alt="" className="mx-auto h-16 w-16 rounded-full object-cover" />
-                      <span className="mt-3 block text-sm font-semibold">{card.title}</span>
+                      {selected && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-forest text-[10px] text-white">✓</span>}
+                      <img src={card.image} alt="" className="mx-auto h-11 w-11 rounded-full object-cover" />
+                      <span className="mt-2 block text-sm font-semibold">{card.title}</span>
                       <span className="mt-1 block text-xs text-muted">{card.hint}</span>
                     </button>
                   );
@@ -181,7 +181,7 @@ export default function OnboardingPage() {
 
             <section className="mt-6">
               <SectionTitle number="3" title="Your food budget" hint="Choose your usual spending limit per order." />
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-5">
                 {BUDGET_CARDS.map((card) => {
                   const selected = budgetChoice === card.id;
                   return (
@@ -190,9 +190,9 @@ export default function OnboardingPage() {
                       type="button"
                       onClick={() => setBudgetChoice(card.id)}
                       aria-pressed={selected}
-                      className={`relative rounded-2xl border px-3 py-4 text-left ${selected ? "border-leaf bg-mint" : "border-line bg-white hover:border-forest"}`}
+                      className={`relative rounded-2xl border px-2 py-3 text-left ${selected ? "border-leaf bg-mint" : "border-line bg-white hover:border-forest"}`}
                     >
-                      {selected && <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-forest text-[10px] text-white">✓</span>}
+                      {selected && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-forest text-[10px] text-white">✓</span>}
                       <span className="block text-sm font-semibold">{card.title}</span>
                       <span className="mt-1 block text-xs text-muted">{card.hint}</span>
                     </button>
@@ -202,7 +202,7 @@ export default function OnboardingPage() {
                   type="button"
                   onClick={() => setBudgetChoice("custom")}
                   aria-pressed={budgetChoice === "custom"}
-                  className={`rounded-2xl border px-3 py-4 text-left ${budgetChoice === "custom" ? "border-leaf bg-mint" : "border-line bg-white hover:border-forest"}`}
+                  className={`rounded-2xl border px-2 py-3 text-left ${budgetChoice === "custom" ? "border-leaf bg-mint" : "border-line bg-white hover:border-forest"}`}
                 >
                   <span className="block text-sm font-semibold">Custom amount</span>
                   <span className="mt-1 block text-xs text-muted">Set your own</span>
@@ -224,16 +224,16 @@ export default function OnboardingPage() {
 
             {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
 
-            <div className="mt-6 space-y-3 pb-4">
+            <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap items-center gap-2 border-t border-line bg-white py-3">
               <button
                 type="button"
                 disabled={busy}
                 onClick={save}
-                className="flex h-12 w-full items-center justify-center rounded-xl bg-forest text-sm font-semibold text-white hover:bg-forestHover disabled:opacity-50"
+                className="flex h-12 flex-1 items-center justify-center rounded-xl bg-forest text-sm font-semibold text-white hover:bg-forestHover disabled:opacity-50"
               >
                 {busy ? "Saving preferences…" : "Save preferences & continue →"}
               </button>
-              <button type="button" className="text-sm font-medium text-forest" onClick={() => router.replace(nextPath())}>← Back</button>
+              <button type="button" className="min-h-11 px-2 text-sm font-medium text-forest" onClick={() => router.replace(nextPath())}>← Back</button>
               {busy && <Spinner label="Saving your food preferences." />}
             </div>
           </div>
@@ -261,7 +261,7 @@ function Chip({ selected, label, onClick }: { selected: boolean; label: string; 
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`h-10 rounded-full border px-4 text-sm font-medium ${selected ? "border-forest bg-forest text-white" : "border-line bg-white text-ink hover:border-forest"}`}
+      className={`h-11 rounded-full border px-4 text-sm font-medium ${selected ? "border-forest bg-forest text-white" : "border-line bg-white text-ink hover:border-forest"}`}
     >
       {selected ? `✓ ${label}` : label}
     </button>

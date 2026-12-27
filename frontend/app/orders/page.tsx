@@ -98,7 +98,7 @@ export default function OrdersPage() {
   return (
     <div className="min-h-screen bg-ivory font-sans text-ink">
       <AppNav />
-      <main className="page-shell-narrow py-6 pb-28 sm:py-8">
+      <main className="page-shell pt-4 pb-24 lg:pt-6">
         <div>
           <h1 className="font-display text-2xl font-semibold text-forest sm:text-3xl">My Orders</h1>
           <p className="mt-2 text-sm text-muted">Track each order from placed to delivered.</p>
@@ -166,7 +166,7 @@ export default function OrdersPage() {
           <h2 className="font-display text-xl font-semibold">Your next craving</h2>
           <p className="mt-1 text-sm text-muted">Your top suggestions from diet, city, and what fits right now.</p>
           {suggestions.length > 0 ? (
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {suggestions.map((dish) => (
                 <FoodCard
                   key={dish.id}

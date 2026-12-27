@@ -28,7 +28,7 @@ export function AppSidebar({
       <aside className="flex w-full shrink-0 flex-col bg-forest text-white lg:h-screen lg:w-[92px]">
         <div className="flex items-center justify-between gap-3 px-4 py-4 lg:flex-col lg:px-3 lg:py-5">
           <Link href="/" className="flex flex-col items-center gap-1 text-center">
-            <img src="/brand/genie-call-icon.png" alt="" className="h-10 w-10 object-contain" />
+            <img src="/brand/genie-wave.png" alt="" className="h-10 w-10 object-contain" />
             <span className="font-display text-[11px] font-semibold leading-tight">Twiggy Genie</span>
           </Link>
           <div className="flex items-center gap-2 lg:hidden">

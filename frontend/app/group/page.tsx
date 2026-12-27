@@ -81,7 +81,7 @@ export default function GroupStart() {
   return (
     <div className="min-h-screen bg-ivory font-sans text-ink">
       <AppNav />
-      <main className={`space-y-5 py-8 pb-24 ${ordering ? "page-shell" : "page-shell-narrow"}`}>
+      <main className="page-shell space-y-5 pt-4 pb-24 lg:pt-6">
         <div className="flex items-start gap-3">
           <GenieStill pose="wave" className="h-[clamp(3.25rem,8vw,4rem)] w-[clamp(3.25rem,8vw,4rem)] shrink-0" />
           <div className="min-w-0">

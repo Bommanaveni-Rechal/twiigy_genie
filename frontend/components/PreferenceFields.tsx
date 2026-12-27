@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 
 export function DietPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-2">
       {DIETS.map((diet) => (
         <ChoiceCard key={diet.id} selected={value === diet.id} title={diet.label} hint={diet.hint} onClick={() => onChange(diet.id)} />
       ))}
@@ -28,7 +28,7 @@ export function AllergenPicker({ value, onChange }: { value: string[]; onChange:
       <TextInput label="Search allergens" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Peanuts" />
       <div className="flex items-center justify-between gap-3 text-sm text-muted">
         <span>{value.length} selected</span>
-        <button type="button" className="font-medium text-forest" onClick={() => onChange([])}>Clear all</button>
+        <button type="button" className="min-h-11 font-medium text-forest" onClick={() => onChange([])}>Clear all</button>
       </div>
       <div className="flex flex-wrap gap-2">
         <Chip selected={value.length === 0} label="None" onClick={() => onChange([])} />
@@ -46,7 +46,7 @@ export function BudgetPicker({
 }: { choice: string; custom: string; onChoice: (value: string) => void; onCustom: (value: string) => void }) {
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         {BUDGETS.map((item) => (
           <ChoiceCard key={item.id} selected={choice === item.id} title={item.label} hint={item.hint} onClick={() => onChoice(item.id)} />
         ))}
@@ -61,7 +61,7 @@ export function BudgetPicker({
 
 export function CityPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-2">
       {CITIES.map((city) => (
         <ChoiceCard key={city} selected={value === city} title={city} onClick={() => onChange(city)} />
       ))}

@@ -106,13 +106,13 @@ export default function LoginPage() {
   return (
     <main className="auth-garden min-h-screen font-sans text-ink">
       <div className="page-shell grid lg:min-h-screen lg:grid-cols-[46%_54%]">
-        <aside className="flex flex-col justify-between px-[clamp(1rem,3vw,2.5rem)] py-5 text-white lg:min-h-screen lg:py-12">
+        <aside className="relative flex flex-col justify-between px-[clamp(1rem,3vw,2.5rem)] py-5 text-white lg:min-h-screen lg:py-12">
           <div>
             <p className="font-display text-lg font-semibold tracking-wide">Twiggy Genie</p>
-            <h1 className="mt-3 max-w-sm font-display text-[clamp(1.6rem,4.5vw,2.25rem)] font-semibold leading-tight lg:mt-12">
+            <h1 className="mt-2 max-w-sm pr-16 lg:pr-0 font-display text-[clamp(1.6rem,4.5vw,2.25rem)] font-semibold leading-tight lg:mt-12">
               {signup ? "Good food, great mood, better life." : "Your cravings. understood."}
             </h1>
-            <p className="mt-2 max-w-sm text-sm leading-6 text-white/85">
+            <p className="mt-2 max-w-sm text-sm leading-5 text-white/85">
               {signup ? "Create an account and Genie will help you order food that fits your taste." : "Tell Genie what you love. Discover food that fits your taste, dietary needs and budget."}
             </p>
             {signup && (
@@ -124,16 +124,16 @@ export default function LoginPage() {
             )}
           </div>
           <img
-            src="/brand/genie-call-icon.png"
+            src="/brand/genie-wave.png"
             alt="Twiggy Genie"
-            className="auth-genie mx-auto mt-3 h-[clamp(6rem,18vw,7rem)] w-auto object-contain lg:mt-8 lg:h-72"
+            className="auth-genie absolute right-2 top-2 mx-auto h-20 lg:static w-auto object-contain lg:mt-8 lg:h-[min(28vh,18rem)]"
           />
           <p className="mt-4 hidden text-sm text-white/80 lg:block">Good food. Smarter choices.</p>
         </aside>
 
         <section className="flex items-start justify-center px-[clamp(0.75rem,3vw,2.5rem)] py-5 lg:items-center lg:py-12">
           {!signup ? (
-            <form onSubmit={login} className="w-full max-w-md space-y-5 rounded-[28px] border border-white/70 bg-white/90 p-6 shadow-lg backdrop-blur-sm sm:p-8">
+            <form onSubmit={login} className="w-full max-w-md space-y-4 rounded-[28px] border border-white/70 bg-white/90 p-4 shadow-lg backdrop-blur-sm sm:p-8">
               <div className="text-center">
                 <h2 className="font-display text-3xl font-semibold text-forest">Welcome back!</h2>
                 <p className="mt-2 text-sm text-muted">Your next delicious meal starts here.</p>
@@ -152,7 +152,7 @@ export default function LoginPage() {
               <p className="text-center text-sm text-muted">New to Twiggy Genie? Create an account to get started.</p>
             </form>
           ) : (
-            <form onSubmit={createAccount} className="w-full max-w-md space-y-4 rounded-[28px] border border-white/70 bg-white p-6 shadow-lg sm:p-8">
+            <form onSubmit={createAccount} className="w-full max-w-md space-y-4 rounded-[28px] border border-white/70 bg-white p-4 shadow-lg sm:p-8">
               <div>
                 <h2 className="font-display text-3xl font-semibold text-ink">Create Your Account</h2>
                 <p className="mt-2 text-sm text-muted">Join Twiggy Genie and start ordering with your preferences.</p>

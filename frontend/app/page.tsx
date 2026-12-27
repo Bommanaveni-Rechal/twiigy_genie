@@ -158,6 +158,8 @@ export default function HomePage() {
     if (!message.trim() || busyRef.current) return;
     window.clearTimeout(autoSendRef.current);
     stopListen();
+    recognitionRef.current = null;
+    setVoiceNote("");
     stopSpeak();
     busyRef.current = true;
     setBusy(true);
@@ -287,11 +289,13 @@ export default function HomePage() {
     heardRef.current = "";
     sentRef.current = false;
     recognition.onresult = (event: SpeechRecognitionEvent) => {
+      if (recognitionRef.current !== recognition || editedRef.current) return;
       const said = romanizeReply(Array.from(event.results).map((row) => row[0].transcript).join(" ").trim());
       heardRef.current = said;
       setText(said);
       const final = event.results[event.results.length - 1].isFinal;
-      setVoiceNote(final ? "Sending…" : "Listening…");
+      if (!autoSend && !chatVoiceRef.current) setVoiceNote("");
+      else setVoiceNote(final ? "Sending…" : "Listening…");
       if (final && said && (autoSend || chatVoiceRef.current)) {
         sentRef.current = true;
         window.clearTimeout(autoSendRef.current);
@@ -301,11 +305,16 @@ export default function HomePage() {
       }
     };
     recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setListening(false);
       setVoiceState("idle");
       setVoiceNote(event.error === "not-allowed" ? "Microphone permission was denied." : "Could not hear that. Try again.");
     };
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      if (!autoSend && !chatVoiceRef.current) setVoiceNote("");
       setListening(false);
       if ((autoSend || chatVoiceRef.current) && !sentRef.current && heardRef.current && !busyRef.current && !editedRef.current) {
         sentRef.current = true;
@@ -447,17 +456,17 @@ export default function HomePage() {
       <AppNav cartCount={cartCount} onCart={() => setCartOpen(true)} />
       <main className="relative flex min-h-0 flex-1 flex-col">
         <div className="page-shell flex items-center justify-end gap-1 pt-3">
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-ink hover:bg-white" onClick={startNewChat} aria-label="New chat">
+          <button type="button" className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-white" onClick={startNewChat} aria-label="New chat">
             <NewChatIcon />
           </button>
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-ink hover:bg-white" onClick={() => { setHistoryOpen(true); refreshChats().catch(() => {}); }} aria-label="Chat history">
+          <button type="button" className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-white" onClick={() => { setHistoryOpen(true); refreshChats().catch(() => {}); }} aria-label="Chat history">
             <HistoryIcon />
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-[clamp(0.75rem,2.5vw,1rem)] pb-16 pt-2">
           {emptyChat && (
-            <section className="page-shell-narrow flex flex-col items-center pt-4 text-center lg:pt-10">
-              <GenieStill pose="plate" className="h-[clamp(7rem,22vw,12rem)] w-auto" />
+            <section className="page-shell-narrow flex flex-col items-center pt-1 text-center lg:pt-4">
+              <GenieStill pose="plate" className="h-[clamp(5rem,17vh,11rem)] w-auto" />
               <h1 className="mt-2 font-display text-[clamp(1.6rem,5vw,2.25rem)] font-semibold text-forest">
                 Hey there! <span className="ml-1">👋</span>{" "}
                 <span className="mt-1 block">I&apos;m Twiggy Genie</span>
@@ -469,7 +478,7 @@ export default function HomePage() {
           {emptyChat && (
             <div className="page-shell-narrow flex flex-wrap justify-center gap-2">
               {PROMPTS.map((item) => (
-                <button key={item.label} type="button" className="rounded-full border border-line bg-white px-4 py-2 text-sm text-ink shadow-sm" onClick={() => send(item.prompt)}>
+                <button key={item.label} type="button" className="min-h-11 rounded-full border border-line bg-white px-4 py-2 text-sm text-ink shadow-sm" onClick={() => send(item.prompt)}>
                   {item.label}
                 </button>
               ))}
@@ -547,13 +556,13 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => listen(false)}
-                className={`grid h-10 w-10 place-items-center rounded-full ${listening && !chatVoice ? "bg-forest text-white" : "text-ink hover:bg-[#f4f0e4]"}`}
-                aria-label={listening && !chatVoice ? "Stop dictation" : "Dictate"}
+                className={`grid h-11 w-11 place-items-center rounded-full ${listening && !chatVoice ? "bg-forest text-white" : "text-ink hover:bg-[#f4f0e4]"}`}
+                title="Dictate a message" aria-label={listening && !chatVoice ? "Stop dictation" : "Dictate"}
               >
                 <MicIcon />
               </button>
-              {canSend && !chatVoice ? (
-                <button type="submit" className="grid h-10 w-10 place-items-center rounded-full bg-forest text-white" aria-label="Send">
+              {!chatVoice && (listening || text.trim()) ? (
+                <button type="submit" disabled={!canSend} className="grid h-11 w-11 place-items-center rounded-full bg-forest text-white disabled:opacity-50" aria-label="Send">
                   <SendIcon />
                 </button>
               ) : (
@@ -561,8 +570,8 @@ export default function HomePage() {
                   type="button"
                   onClick={startChatVoice}
                   disabled={busy}
-                  className={`grid h-10 w-10 place-items-center rounded-full text-white disabled:opacity-50 ${listening && chatVoice ? "bg-mango" : "bg-forest"}`}
-                  aria-label={chatVoice ? "Stop voice chat" : "Start voice chat"}
+                  className={`grid h-11 w-11 place-items-center rounded-full text-white disabled:opacity-50 ${listening && chatVoice ? "bg-mango" : "bg-forest"}`}
+                  title="Voice chat" aria-label={chatVoice ? "Stop voice chat" : "Start voice chat"}
                 >
                   {chatVoice ? <StopIcon /> : <VoiceIcon />}
                 </button>

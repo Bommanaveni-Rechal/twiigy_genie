@@ -84,7 +84,7 @@ function SideWave({ side, live }: { side: "left" | "right"; live: boolean }) {
   );
 }
 
-function MicIcon() {
+export function MicIcon() {
   return (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <rect x="9" y="3" width="6" height="11" rx="3" />

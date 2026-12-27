@@ -11,13 +11,14 @@ import { getActiveGroup } from "@/lib/groupSession";
 const LINKS = [
   { href: "/", label: "Genie", short: "Genie", icon: GenieIcon },
   { href: "/discover", label: "Discover", short: "Discover", icon: SearchIcon },
-  { href: "/orders", label: "My Orders", short: "Orders", icon: OrdersIcon },
-  { href: "/group", label: "Group Order", short: "Group", icon: GroupIcon },
+  { href: "/orders", label: "Orders", short: "Orders", icon: OrdersIcon },
+  { href: "/group", label: "Group Order", short: "Group Order", icon: GroupIcon },
 ];
 
 export function AppNav({ cartCount, onCart }: { cartCount?: number; onCart?: () => void }) {
   const path = usePathname();
   const router = useRouter();
+  const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
@@ -129,18 +130,18 @@ export function AppNav({ cartCount, onCart }: { cartCount?: number; onCart?: () 
   return (
     <>
       <AddressGate />
-      <header className="sticky top-0 z-20 px-[clamp(0.5rem,2vw,1rem)] pt-[clamp(0.5rem,1.5vw,0.75rem)]">
+      <header className="sticky top-0 z-20 pt-[clamp(0.5rem,1.5vw,0.75rem)]">
         <div className="page-shell rounded-[28px] border border-[#e4efd8] bg-white/95 px-2 py-2 shadow-sm backdrop-blur sm:px-3">
           <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 pr-1 lg:max-w-[13rem] lg:flex-none">
-            <Link href="/" className="shrink-0">
-              <img src="/brand/genie-call-icon.png" alt="" className="h-9 w-9 object-contain" />
+            <Link href="/" aria-label="Twiggy Genie" className="shrink-0">
+              <img src="/brand/genie-wave.png" alt="" className="h-9 w-9 object-contain" />
             </Link>
             <div className="min-w-0">
               <Link href="/" className="block whitespace-nowrap font-display text-sm font-semibold leading-tight text-forest">Twiggy Genie</Link>
               <button
                 type="button"
-                className="mt-0.5 flex max-w-full items-center gap-1 text-left text-[11px] leading-tight text-muted hover:text-forest"
+                className="-mb-3 flex h-11 max-w-full items-start gap-1 pt-1 text-left text-xs leading-tight text-muted hover:text-forest"
                 onClick={() => requestAddressPrompt()}
                 aria-label="Change delivery address"
               >
@@ -157,6 +158,7 @@ export function AppNav({ cartCount, onCart }: { cartCount?: number; onCart?: () 
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={active ? "page" : undefined}
                   className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-sm font-medium ${active ? "bg-[#e7f6d8] text-forest" : "text-ink/80 hover:bg-[#f4f0e4]"}`}
                 >
                   <Icon />
@@ -165,7 +167,8 @@ export function AppNav({ cartCount, onCart }: { cartCount?: number; onCart?: () 
               );
             })}
           </nav>
-          <button type="button" className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-forest hover:bg-[#f4f0e4]" onClick={openCart} aria-label="Open cart">
+          <div ref={setVoiceSlot} className="hidden lg:block" />
+          <button type="button" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full text-forest hover:bg-[#f4f0e4]" onClick={openCart} aria-label="Open cart">
             <CartIcon />
             {count > 0 && <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#e24b4b] px-1 text-[10px] font-semibold text-white">{count}</span>}
           </button>
@@ -199,17 +202,20 @@ export function AppNav({ cartCount, onCart }: { cartCount?: number; onCart?: () 
                   </form>
                 ) : (
                   <div className="mt-2 space-y-1">
-                    <button type="button" className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm hover:bg-[#f4f0e4]" onClick={() => setEditingName(true)}>Edit name</button>
-                    <Link href="/profile" className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm hover:bg-[#f4f0e4]" onClick={() => setOpen(false)}>Preferences</Link>
-                    <button type="button" className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm hover:bg-[#f4f0e4]" onClick={() => { setOpen(false); requestAddressPrompt(); }}>Address</button>
-                    <button type="button" className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm hover:bg-[#f4f0e4]" onClick={() => { clearToken(); router.replace("/login"); }}>Sign Out</button>
+                    <button type="button" className="flex w-full items-center gap-2 min-h-11 rounded-xl px-2 py-2 text-left text-sm hover:bg-[#f4f0e4]" onClick={() => setEditingName(true)}>Edit name</button>
+                    <Link href="/profile" className="flex w-full items-center gap-2 min-h-11 rounded-xl px-2 py-2 text-sm hover:bg-[#f4f0e4]" onClick={() => setOpen(false)}>Preferences</Link>
+                    <button type="button" className="flex w-full items-center gap-2 min-h-11 rounded-xl px-2 py-2 text-left text-sm hover:bg-[#f4f0e4]" onClick={() => { setOpen(false); requestAddressPrompt(); }}>Address</button>
+                    <button type="button" className="flex w-full items-center gap-2 min-h-11 rounded-xl px-2 py-2 text-left text-sm hover:bg-[#f4f0e4]" onClick={() => { clearToken(); router.replace("/login"); }}>Sign Out</button>
                   </div>
                 )}
               </div>
             )}
           </div>
           </div>
-          <nav className="mt-2 grid grid-cols-4 gap-1 lg:hidden">
+        </div>
+      </header>
+      <div className="mobile-dock fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-line bg-white px-2 pt-2 shadow-[0_-4px_16px_rgba(23,76,60,0.06)] lg:contents">
+          <nav aria-label="Main navigation" className="grid min-w-0 flex-1 grid-cols-[1fr_1fr_1fr_1.3fr] gap-1 sm:grid-cols-4 lg:hidden">
             {LINKS.map((link) => {
               const active = link.href === "/" ? path === "/" : path === link.href || path.startsWith(link.href + "/");
               const Icon = link.icon;
@@ -217,22 +223,21 @@ export function AppNav({ cartCount, onCart }: { cartCount?: number; onCart?: () 
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium ${active ? "bg-[#e7f6d8] text-forest" : "text-ink/80 hover:bg-[#f4f0e4]"}`}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex flex-col items-center justify-center h-14 gap-1 rounded-2xl [&_svg]:h-5 [&_svg]:w-5 text-[11px] min-[360px]:text-xs font-medium ${active ? "bg-[#e7f6d8] text-forest" : "text-ink/80 hover:bg-[#f4f0e4]"}`}
                 >
-                  <Icon />
-                  <span>{link.short}</span>
+                  <span className="grid h-6 place-items-center"><Icon /></span>
+                  <span className="leading-3 sm:whitespace-nowrap">{link.short}</span>
                 </Link>
               );
             })}
           </nav>
-        </div>
-      </header>
       {signedIn && (
         <DiscoverVoice
           groupCode={groupCode || undefined}
           cartCount={count}
           onCart={openCart}
-          raised={path === "/"}
+          desktopSlot={voiceSlot}
           onChanged={() => {
             if (groupCode) {
               api<{ items: { quantity: number }[] }>("/api/groups/" + groupCode).then((group) => {
@@ -246,12 +251,13 @@ export function AppNav({ cartCount, onCart }: { cartCount?: number; onCart?: () 
           }}
         />
       )}
+      </div>
     </>
   );
 }
 
 function GenieIcon() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><path d="M5 19c1.4-3 4-4.5 7-4.5S17.6 16 19 19" /></svg>;
+  return <img src="/brand/genie-wave.png" alt="" className="h-6 w-6 scale-150 object-contain lg:h-4 lg:w-4" />;
 }
 function SearchIcon() {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m20 20-3.5-3.5" /></svg>;

@@ -1,10 +1,10 @@
-export const GENIE_ICON = "/brand/genie-call-icon.png";
+export const GENIE_ICON = "/brand/genie-wave.png";
 
 const STILLS = {
   wave: GENIE_ICON,
-  cheer: GENIE_ICON,
-  plate: GENIE_ICON,
-  thumbs: GENIE_ICON,
+  cheer: "/brand/genie-cheer.png",
+  plate: "/brand/genie-plate.png",
+  thumbs: "/brand/genie-thumbs.png",
 } as const;
 
 export function GenieStill({

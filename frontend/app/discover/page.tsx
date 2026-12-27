@@ -6,7 +6,6 @@ import { requestAddressPrompt } from "@/components/AddressGate";
 import { AppNav } from "@/components/AppNav";
 import { CartPanel } from "@/components/CartPanel";
 import { GenieStill } from "@/components/GenieStill";
-import { SparkleWriteIn } from "@/components/SparkleWriteIn";
 import { DiscoverFiltersBar } from "@/components/DiscoverFilters";
 import { DishDetail } from "@/components/DishDetail";
 import { FoodCard } from "@/components/FoodCard";
@@ -44,10 +43,7 @@ export default function DiscoverPage() {
   const [selected, setSelected] = useState<DishCard | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
-  const [hooks, setHooks] = useState<string[]>([]);
-  const [cravings, setCravings] = useState<string[]>([]);
   const [closer, setCloser] = useState("Let's find something delicious.");
-  const [copyIndex, setCopyIndex] = useState(0);
   const [meal, setMeal] = useState("");
   const [temperature, setTemperature] = useState<number | null>(null);
   const [suggestedDishes, setSuggestedDishes] = useState<DishCard[]>([]);
@@ -59,11 +55,6 @@ export default function DiscoverPage() {
   const cartCount = useMemo(() => groupCode ? groupCount : cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0, [cart, groupCode, groupCount]);
   const priceMax = me?.default_budget && me.default_budget > 100 ? me.default_budget : 800;
   const chips = activeFilterLabels(filters, cuisines, query);
-  const greetingPhrases = [
-    hooks[copyIndex % Math.max(hooks.length, 1)] || "What are you craving today?",
-    meal ? `${mealLabel(meal)}!` : "It's dinner time!",
-    cravings[copyIndex % Math.max(cravings.length, 1)] || closer,
-  ];
 
   async function refreshCart() {
     setCart(await api<Cart>("/api/cart"));
@@ -93,25 +84,9 @@ export default function DiscoverPage() {
       if (hint?.dishes) setSuggestedDishes(hint.dishes);
       setMeal(hint?.meal || "");
       setTemperature(typeof hint?.weather.temperature_c === "number" ? hint.weather.temperature_c : null);
-      setHooks([
-        `Hunger called, ${profile.name.split(" ")[0]}. It wants company.`,
-        `${profile.city} is hungry. You first.`,
-        "Skip the what's-for-dinner debate.",
-        "Your stomach just sent a reminder.",
-        "One tap closer to a happy plate.",
-      ]);
-      setCravings([
-        "What are you craving today?",
-        "Something spicy, something cozy, or both?",
-        "Tell us the craving. We'll find the plate.",
-        "Go on, pick a craving.",
-        `A ${profile.diet} craving sounds right.`,
-      ]);
       setReady(true);
       if (activeGroup) refreshGroup(activeGroup).catch(() => {});
-      api<{ hooks?: string[]; cravings?: string[]; closer?: string; meal: string; temperature_c?: number | null }>("/api/discover/headline").then((copy) => {
-        if (copy.hooks?.length) setHooks(copy.hooks);
-        if (copy.cravings?.length) setCravings(copy.cravings);
+      api<{ closer?: string; meal: string; temperature_c?: number | null }>("/api/discover/headline").then((copy) => {
         if (copy.closer) setCloser(copy.closer);
         if (copy.meal) setMeal(copy.meal);
         if (typeof copy.temperature_c === "number") setTemperature(copy.temperature_c);
@@ -270,12 +245,6 @@ export default function DiscoverPage() {
   }
 
   useEffect(() => {
-    if (hooks.length < 2) return;
-    const timer = window.setInterval(() => setCopyIndex((current) => current + 1), 30000);
-    return () => window.clearInterval(timer);
-  }, [hooks.length]);
-
-  useEffect(() => {
     if (!placedOrder || ["DELIVERED", "CANCELLED"].includes(placedOrder.status)) return;
     const timer = window.setInterval(() => {
       api<Order>(`/api/orders/${placedOrder.order_id}`).then(setPlacedOrder).catch(() => {});
@@ -286,9 +255,9 @@ export default function DiscoverPage() {
   if (!ready) return <main className="grid min-h-screen place-items-center bg-ivory"><Spinner label="Loading Discover." /></main>;
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-ivory font-sans text-ink">
+    <div className="min-h-screen bg-ivory font-sans text-ink">
       <AppNav cartCount={cartCount} onCart={() => groupCode ? router.push("/group/" + groupCode) : setCartOpen(true)} />
-      <main className="page-shell py-6 pb-28 sm:py-8">
+      <main className="page-shell pt-4 pb-24 lg:pt-6">
         {groupCode && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-3 text-sm">
             <p>Adding food to group <span className="font-semibold">{groupCode}</span>.</p>
@@ -302,17 +271,24 @@ export default function DiscoverPage() {
         <div className="flex items-start gap-3">
           <GenieStill pose="wave" className="h-[clamp(3.25rem,8vw,4rem)] w-[clamp(3.25rem,8vw,4rem)] shrink-0" />
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(1.35rem,4.5vw,2.25rem)] font-semibold tracking-tight text-forest">
-              <SparkleWriteIn phrases={greetingPhrases} />
-            </h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h1 className="font-display text-[clamp(1.35rem,3.4vw,2rem)] font-semibold leading-tight tracking-tight text-forest">
+                Something spicy, something cozy, or both?
+              </h1>
+              <span key={meal} className="meal-note whitespace-nowrap text-forest">
+                {mealLabel(meal || "dinner")}!
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-2 text-sm text-muted">
             {temperature != null && me && (
-              <p className="mt-2 text-sm text-muted sm:text-base">It's {temperature}°C in {me.city}.</p>
+              <p>It's {temperature}°C in {me.city}.</p>
             )}
-            <p className="mt-2 text-sm text-muted">{closer}</p>
+            <p>{closer}</p>
+            </div>
           </div>
         </div>
 
-        <form className="mt-6 flex items-center gap-2" onSubmit={applySearch}>
+        <form className="mt-4 flex items-center gap-2" onSubmit={applySearch}>
           <label className="relative block min-w-0 flex-1">
             <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -346,7 +322,7 @@ export default function DiscoverPage() {
           <h2 className="font-display text-xl font-semibold">Your next craving</h2>
           <p className="mt-1 text-sm text-muted">Based on your diet, city, and what fits right now.</p>
           {suggestedDishes.length > 0 ? (
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 min-[900px]:grid-cols-3">
               {suggestedDishes.slice(0, 3).map((dish) => (
                 <FoodCard key={dish.id} dish={dish} adding={addingId === dish.id} onOpen={() => setSelected(dish)} onAdd={() => addDish(dish)} />
               ))}
@@ -380,7 +356,7 @@ export default function DiscoverPage() {
               {query ? "No dishes found for that search." : "No restaurants found for these filters."}
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[900px]:grid-cols-3 min-[1440px]:grid-cols-4">
               {dishes.map((dish) => (
                 <FoodCard
                   key={dish.id}

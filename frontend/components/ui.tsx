@@ -10,7 +10,7 @@ export function Button({
     ghost: "border border-line bg-white text-ink hover:bg-ivory disabled:opacity-50",
     text: "bg-transparent text-forest hover:text-forestHover",
   }[variant];
-  return <button className={`inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold ${styles} ${block ? "w-full" : ""} ${className}`} {...props} />;
+  return <button className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold ${styles} ${block ? "w-full" : ""} ${className}`} {...props} />;
 }
 
 export function Label({ children }: { children: ReactNode }) {
@@ -58,7 +58,7 @@ export function SelectInput({ label, error, children, ...props }: SelectHTMLAttr
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-line bg-white p-6 ${className}`}>{children}</section>;
+  return <section className={`min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-6 ${className}`}>{children}</section>;
 }
 
 export function SectionHeading({ title, description }: { title: string; description: string }) {
@@ -81,7 +81,7 @@ export function Spinner({ label }: { label: string }) {
 export function BudgetToast({ show }: { show: boolean }) {
   if (!show) return null;
   return (
-    <div role="status" className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-50 w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-center text-sm text-white shadow-lg">
+    <div role="status" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:bottom-5 left-1/2 z-50 w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-center text-sm text-white shadow-lg">
       Cart is over your saved budget.
     </div>
   );
@@ -95,7 +95,7 @@ export function ChoiceCard({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`rounded-xl border px-4 py-4 text-left transition ${selected ? "border-leaf bg-mint" : "border-line bg-white hover:border-forest"}`}
+      className={`min-h-11 rounded-xl border px-3 py-2.5 text-left transition ${selected ? "border-leaf bg-mint" : "border-line bg-white hover:border-forest"}`}
     >
       <span className="block text-sm font-semibold text-ink">{title}</span>
       {hint && <span className="mt-1 block text-sm text-muted">{hint}</span>}
@@ -109,7 +109,7 @@ export function Chip({ selected, label, onClick }: { selected: boolean; label: s
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`h-10 rounded-xl border px-3 text-sm font-medium ${selected ? "border-leaf bg-mint text-forest" : "border-line bg-white text-ink hover:border-forest"}`}
+      className={`h-11 rounded-xl border px-3 text-sm font-medium ${selected ? "border-leaf bg-mint text-forest" : "border-line bg-white text-ink hover:border-forest"}`}
     >
       {label}
     </button>

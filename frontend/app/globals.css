@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body { min-height: 100%; overflow-x: hidden; }
+html, body { min-height: 100%; overflow-x: clip; }
 img, video, canvas, svg { max-width: 100%; }
 body { @apply bg-ivory font-sans text-ink antialiased; }
 .page-shell { width: min(100% - clamp(1.25rem, 4vw, 2.5rem), 72rem); margin-inline: auto; }
@@ -109,13 +109,6 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .sparkle-write-text { transition: none; }
   .sparkle-speck { animation: none; opacity: 0; }
 }
-.voice-float {
-  animation: voice-float 2.8s ease-in-out infinite;
-}
-@keyframes voice-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
 .genie-placed { animation: genie-placed 1.6s ease-in-out infinite; }
 .genie-accepted { animation: genie-accepted 1.8s ease-in-out infinite; }
 .genie-preparing { animation: genie-preparing 1.4s ease-in-out infinite; }
@@ -171,4 +164,55 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .receipt-paper::after { bottom: -9px; }
 .receipt-rule {
   border-top: 1px dashed #c8c2b4;
+}
+
+@media (max-width: 1023.98px) {
+  .mobile-dock {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  .mobile-dock ~ main {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 1023.98px) {
+  input:not([type=checkbox]):not([type=range]), textarea, select { font-size: 16px; }
+  .auth-garden aside { background-color: #103f31e6; border-radius: 0 0 24px 24px; }
+}
+:focus-visible { outline: 2px solid #398253; outline-offset: 3px; }
+.mobile-dock ~ main > header h1, .mobile-dock ~ main > div > h1 { color: #174c3c; }
+
+.voice-order-trigger {
+  box-shadow: 0 0 0 2px #e0f4d8, 0 0 10px rgb(60 176 89 / 22%);
+}
+.voice-order-genie {
+  transform: translateY(15%) scale(1.35);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice-order-trigger { animation: voice-order-glow 3.6s ease-in-out infinite; }
+  .voice-order-genie { animation: voice-order-bob 3.6s ease-in-out infinite; }
+}
+@keyframes voice-order-glow {
+  50% { box-shadow: 0 0 0 3px #d6f2cc, 0 0 15px rgb(60 176 89 / 38%); }
+}
+@keyframes voice-order-bob {
+  40% { transform: translateY(10%) scale(1.35) rotate(-4deg); }
+  60% { transform: translateY(11%) scale(1.35) rotate(3deg); }
+}
+
+.meal-note {
+  font: 600 clamp(1.125rem, 2vw, 1.375rem)/1.4 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  transform: rotate(-3deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meal-note {
+    animation: meal-write 1s ease-out both, meal-float 3.6s ease-in-out infinite;
+  }
+}
+@keyframes meal-write {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(-10%); }
+}
+@keyframes meal-float {
+  50% { transform: translateY(-3px) rotate(-3deg); }
 }
