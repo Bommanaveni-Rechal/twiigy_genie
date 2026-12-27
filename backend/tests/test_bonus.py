@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from app.agent.prompt import is_confirm
+from app.agent.romanize import has_indic_script, romanize_reply
 from app.db import SessionLocal, utcnow
 from app.models import GroupCart
 from app.services.extras import _meal_for_hour
@@ -17,8 +18,25 @@ def test_hinglish_confirmation_rules():
     assert not is_confirm("achha")
     assert not is_confirm("sahi hai")
     assert is_confirm("yes, confirm my order")
+    assert is_confirm("avunu confirm cheyyi")
+    assert is_confirm("order cheyyi")
     assert not is_confirm("okay place my order")
     assert not is_confirm("place my order")
+    assert not is_confirm("sare")
+    assert not is_confirm("bagundi")
+
+
+def test_replies_are_romanized_out_of_hindi_and_telugu_script():
+    hindi = romanize_reply("इडली चाहिए, budget 300 ke andar")
+    telugu = romanize_reply("ఇడ్లీ కావాలి, budget 300 lopu")
+    mixed = romanize_reply("Idli add kar diya. Confirm karna hai?")
+    assert hindi.startswith("idli chahiye")
+    assert "budget 300 ke andar" in hindi
+    assert telugu.startswith("idli kavali")
+    assert "budget 300 lopu" in telugu
+    assert mixed == "Idli add kar diya. Confirm karna hai?"
+    assert not has_indic_script(hindi)
+    assert not has_indic_script(telugu)
 
 
 def test_meal_windows_cover_dayparts():
@@ -27,6 +45,21 @@ def test_meal_windows_cover_dayparts():
     assert _meal_for_hour(17)[0] == "evening snacks"
     assert _meal_for_hour(20)[0] == "dinner"
     assert _meal_for_hour(1)[0] == "late night"
+
+
+def test_discover_headline_uses_profile_context(client, make_user):
+    headers = make_user("veg", ["peanut"], "Pune", 400)
+    assert client.get("/api/discover/headline").status_code == 401
+    response = client.get("/api/discover/headline", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["headline"]
+    assert len(body["hooks"]) == 5
+    assert len(body["cravings"]) == 5
+    assert body["closer"]
+    assert body["meal"]
+    assert body["city"] == "Pune"
+    assert "temperature_c" in body
 
 
 def test_suggestions_respect_profile_and_survive_weather(client, make_user):
@@ -73,6 +106,10 @@ def test_group_share_remove_and_host_checkout(client, make_user):
     assert added.status_code == 200
     item = added.json()["items"][0]
     assert item["added_by"]
+    members = added.json()["members"]
+    guest_row = next(row for row in members if not row["host"])
+    assert guest_row["address"]
+    assert guest_row["items"][0]["name"] == item["name"]
     blocked = client.post(f"/api/groups/{code}/items", json={"dish_id": peanut["id"], "quantity": 1}, headers=guest)
     assert blocked.status_code == 422
     assert blocked.json()["detail"]["error"] == "ALLERGEN"
@@ -85,6 +122,10 @@ def test_group_share_remove_and_host_checkout(client, make_user):
     assert checkout.status_code == 200
     assert checkout.json()["needs_confirmation"] is True
     assert checkout.json()["items"]
+    reviewed = client.get(f"/api/groups/{code}", headers=host)
+    assert reviewed.status_code == 200
+    assert reviewed.json()["status"] == "CHECKED_OUT"
+    assert reviewed.json()["members"]
     assert client.get("/api/orders", headers=host).json() == []
 
 

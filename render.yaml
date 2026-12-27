@@ -36,7 +36,7 @@ services:
     region: singapore
     rootDir: frontend
     buildCommand: npm install && npm run build
-    startCommand: npm start
+    startCommand: npm start -- -H 0.0.0.0 -p $PORT
     envVars:
       - key: NODE_VERSION
         value: "20.18.1"

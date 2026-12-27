@@ -223,15 +223,16 @@ Re-run `python evals/run.py --base http://127.0.0.1:8000` after the quota recove
 - Discover, with search, cuisine filter, and time-of-day / weather suggestions from real catalogue dishes. Weather comes from Open-Meteo and is skipped if that API fails.
 - Order list with status polling, plus `GET /api/orders/{id}/stream`.
 - Preference memory: after a completed order, "order my usual" reuses the last non-cancelled order.
-- Voice-first Genie: the microphone is the main control. Speech is transcribed, can be edited, then sent to the same Gemini chat path. Genie speaks replies. Listening, processing, speaking, interrupt, replay, and permission errors are shown. Text input remains available.
-- Hinglish: Genie is instructed to understand English, Hindi, and Hinglish, reply in the same mix, and keep allergen names unchanged. Vague Hindi phrases such as `theek hai` do not place an order.
+- Voice-first Genie: the microphone is the main control. Speech is transcribed, can be edited, then sent to the same Gemini chat path. Genie speaks replies. Language matching, spoken replies, replay, and stop-voice stay available in the chat flow, without a separate Language, Replay, or Stop voice bar. Text input remains available.
+- Hinglish and Telugu + English: Genie understands Hindi, Hinglish, Telugu, and English, and writes replies in English letters. Hindi requests get Hinglish, not full Hindi. Telugu requests get Telugu mixed with English. If a reply still arrives in Hindi or Telugu script, the backend converts it to English letters before showing it. Vague phrases such as `theek hai` or `sare` do not place an order.
 - Group carts: a host creates a shareable `/group/{code}` link. Signed-in friends add or remove their own dishes. Groups expire after 2 hours. Host checkout copies safe items into the host cart and still requires preview plus explicit confirmation.
 
 ## Bonus features
 
 | Feature | How to try it |
 | --- | --- |
-| Hinglish | Sign in, set Language to Auto or Hinglish, send `Kuch spicy suggest karo, budget 300 ke andar.` |
+| Hinglish | Sign in and send `Kuch spicy suggest karo, budget 300 ke andar.` Replies stay in Hinglish, not full Hindi. |
+| Telugu + English | Send `Idli kavali, budget 300 lopu.` Genie replies in Telugu mixed with English. |
 | Voice | In Chrome or Edge, click Mic, say an order, edit the transcript if needed, and let voice conversation continue. Confirm only with a clear yes or the Confirm button. |
 | Suggestions | Open Genie or Discover. Suggested dishes come from `/api/suggestions` and follow the saved diet, allergens, and budget. |
 | Group order | Open Group, create a link, sign in as a second user, add a dish, then have the host click Review combined cart and confirm on Genie. |

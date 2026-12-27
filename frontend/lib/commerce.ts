@@ -50,10 +50,17 @@ const MESSAGES: Record<string, string> = {
   ITEM_UNAVAILABLE: "This dish is unavailable.",
   DISH_NOT_FOUND: "That dish could not be found.",
   EMPTY_CART: "Your cart is empty.",
-  ADDRESS_REQUIRED: "Add a delivery address in Profile before previewing an order.",
+  ADDRESS_REQUIRED: "Add a delivery location before previewing an order.",
+  MAP_LOOKUP_FAILED: "Could not look up that location on OpenStreetMap. Try again.",
   HIGH_VALUE_APPROVAL_REQUIRED: "This order is above ₹2,000 and needs your approval.",
+  CONFIRMATION_NOT_FOUND: "Preview this order again before confirming.",
+  CONFIRMATION_USED: "This preview was already used. Preview the order again.",
+  CONFIRMATION_EXPIRED: "This preview expired. Preview the order again.",
+  CART_CHANGED: "The cart changed after the preview. Preview the order again.",
   QUANTITY: "Choose a quantity between 1 and 20.",
   UNAUTHENTICATED: "Sign in again to continue.",
+  GROUP_NOT_FOUND: "That group was not found.",
+  GROUP_EXPIRED: "That group link has expired.",
   "Request failed": "Something went wrong. Try again.",
 };
 

@@ -9,10 +9,11 @@ from sqlalchemy.orm import Session
 
 from .auth import hash_password, make_token, read_token, verify_password
 from .dataset import CITIES
-from .db import SessionLocal
+from .db import SessionLocal, utcnow
 from .guardrails.rules import Violation, canonical_diet, norm_allergen
 from .models import Conversation, Message, Order, Profile, User
-from .services import commerce, extras
+from .agent.romanize import romanize_reply
+from .services import commerce, extras, geo
 
 router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
@@ -46,6 +47,7 @@ def profile_json(db: Session, user: User) -> dict:
     profile = user.profile
     return {
         "id": user.id, "name": user.name, "email": user.email, "address": profile.address, "city": profile.city,
+        "latitude": profile.latitude, "longitude": profile.longitude,
         "diet": profile.diet, "allergens": profile.allergens, "default_budget": profile.default_budget,
         "usual_order": commerce.usual_order(db, user),
     }
@@ -56,7 +58,10 @@ class ProfileIn(BaseModel):
     city: str
     allergens: list[str] = []
     address: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
     default_budget: int | None = Field(None, gt=0)
+    name: str | None = None
 
 
 class RegisterIn(ProfileIn):
@@ -84,10 +89,10 @@ def _normalize_profile(diet: str, city: str, allergens: list[str]) -> tuple[str,
     return canon, city, [norm_allergen(a) for a in allergens if a and a.strip()]
 
 
-def create_user(db: Session, name: str, email: str, password: str, diet: str, city: str, allergens: list[str], address: str, budget: int | None) -> User:
+def create_user(db: Session, name: str, email: str, password: str, diet: str, city: str, allergens: list[str], address: str, budget: int | None, user_id: str | None = None) -> User:
     diet, city, allergens = _normalize_profile(diet, city, allergens)
     lat, lng = commerce.city_centroid(db, city)
-    user = User(id=secrets.token_hex(12), name=name, email=email.lower(), password_hash=hash_password(password))
+    user = User(id=user_id or secrets.token_hex(12), name=name, email=email.lower(), password_hash=hash_password(password))
     user.profile = Profile(address=address, city=city, latitude=lat, longitude=lng, diet=diet, allergens=allergens, default_budget=budget)
     db.add(user)
     db.commit()
@@ -136,18 +141,45 @@ def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
 def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
         diet, city, allergens = _normalize_profile(body.diet, body.city, body.allergens)
-        user.profile.latitude, user.profile.longitude = commerce.city_centroid(db, city)
+        city_changed = city != user.profile.city
     except Violation as exc:
         raise HTTPException(400, {"error": exc.code})
     user.profile.diet = diet
     user.profile.city = city
     user.profile.allergens = allergens
     user.profile.default_budget = body.default_budget
+    if body.latitude is not None and body.longitude is not None:
+        if not (-90 <= body.latitude <= 90 and -180 <= body.longitude <= 180):
+            raise HTTPException(400, {"error": "BAD_PROFILE"})
+        user.profile.latitude = body.latitude
+        user.profile.longitude = body.longitude
+    elif city_changed:
+        user.profile.latitude, user.profile.longitude = commerce.city_centroid(db, city)
     if body.address is not None:
         user.profile.address = body.address
+    if body.name is not None and body.name.strip():
+        user.name = body.name.strip()[:120]
     commerce._invalidate_confirmations(db, user.id)
     db.commit()
     return profile_json(db, user)
+
+
+@router.get("/api/geo/search")
+def geo_search(q: str, city: str | None = None, user: User = Depends(current_user)):
+    try:
+        return {"results": geo.search(q, city=city if city in CITIES else None)}
+    except Exception:
+        raise HTTPException(502, {"error": "MAP_LOOKUP_FAILED"})
+
+
+@router.get("/api/geo/reverse")
+def geo_reverse(lat: float, lng: float, user: User = Depends(current_user)):
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        raise HTTPException(400, {"error": "BAD_PROFILE"})
+    try:
+        return geo.reverse(lat, lng)
+    except Exception:
+        raise HTTPException(502, {"error": "MAP_LOOKUP_FAILED"})
 
 
 @router.get("/api/restaurants")
@@ -248,6 +280,11 @@ def suggestions(user: User = Depends(current_user), db: Session = Depends(get_db
     return extras.suggestions(db, user)
 
 
+@router.get("/api/discover/headline")
+def discover_headline(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return extras.discover_headline(db, user)
+
+
 class GroupItemIn(BaseModel):
     dish_id: str
     quantity: int = 1
@@ -281,7 +318,7 @@ def checkout_group(code: str, user: User = Depends(current_user), db: Session = 
 @router.get("/api/conversations")
 def conversations(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(Conversation).where(Conversation.user_id == user.id).order_by(Conversation.updated_at.desc()))
-    return [{"id": row.id, "title": row.title} for row in rows]
+    return [{"id": row.id, "title": romanize_reply(row.title)} for row in rows]
 
 
 @router.get("/api/conversations/{conversation_id}")
@@ -292,8 +329,48 @@ def conversation(conversation_id: str, user: User = Depends(current_user), db: S
     messages = db.scalars(select(Message).where(Message.conversation_id == row.id).order_by(Message.id))
     state = row.state or {}
     return {
-        "id": row.id, "title": row.title,
-        "messages": [{"role": m.role, "content": m.content} for m in messages],
+        "id": row.id, "title": romanize_reply(row.title),
+        "messages": [{"id": m.id, "role": m.role, "content": romanize_reply(m.content)} for m in messages],
         "recommendations": state.get("recommendations") or [],
         "pending_confirmation": row.pending_confirmation,
     }
+
+
+class RewindIn(BaseModel):
+    message_id: int
+
+
+@router.post("/api/conversations/{conversation_id}/rewind")
+def rewind_conversation(conversation_id: str, body: RewindIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.get(Conversation, conversation_id)
+    if not row or row.user_id != user.id:
+        raise HTTPException(404, {"error": "CONVERSATION_NOT_FOUND"})
+    message = db.get(Message, body.message_id)
+    if not message or message.conversation_id != row.id or message.role != "user":
+        raise HTTPException(404, {"error": "MESSAGE_NOT_FOUND"})
+    state = dict(row.state or {})
+    placed_after = state.get("placed_after_message_id")
+    if placed_after and message.id <= int(placed_after):
+        raise HTTPException(409, {"error": "ORDER_ALREADY_PLACED"})
+    snapshot = (state.get("rewinds") or {}).get(str(message.id))
+    if not snapshot:
+        raise HTTPException(409, {"error": "REWIND_UNAVAILABLE"})
+    commerce.clear_cart(db, user)
+    for item in snapshot.get("cart") or []:
+        commerce.set_quantity(db, user, item["dish_id"], item["quantity"])
+    later = db.scalars(select(Message).where(Message.conversation_id == row.id, Message.id >= message.id)).all()
+    for item in later:
+        db.delete(item)
+    rewinds = {key: value for key, value in (state.get("rewinds") or {}).items() if int(key) < message.id}
+    row.pending_confirmation = snapshot.get("pending")
+    row.state = {
+        "contents": snapshot.get("contents") or [],
+        "recommendations": snapshot.get("recommendations") or [],
+        "constraints": snapshot.get("constraints"),
+        "summary": snapshot.get("summary"),
+        "placed_after_message_id": snapshot.get("placed_after_message_id"),
+        "rewinds": rewinds,
+    }
+    row.updated_at = utcnow()
+    db.commit()
+    return {"ok": True, "conversation_id": row.id, "cart": commerce.view_cart(db, user)}

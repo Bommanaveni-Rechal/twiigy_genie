@@ -78,6 +78,15 @@ export function Spinner({ label }: { label: string }) {
   return <p className="text-sm text-muted" role="status">{label}</p>;
 }
 
+export function BudgetToast({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <div role="status" className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-50 w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-center text-sm text-white shadow-lg">
+      Cart is over your saved budget.
+    </div>
+  );
+}
+
 export function ChoiceCard({
   selected, title, hint, onClick,
 }: { selected: boolean; title: string; hint?: string; onClick: () => void }) {

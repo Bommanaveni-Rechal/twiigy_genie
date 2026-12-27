@@ -105,7 +105,9 @@ def test_mcp_cart_enforces_diet_allergen_budget_and_quantity(url, make_user):
         added = await session.call_tool("add_to_cart", {"dish_id": dish["id"], "quantity": 1})
         assert not added.is_error and added.structured_content["cart"]["items"]
         over = await session.call_tool("add_to_cart", {"dish_id": dish["id"], "quantity": 5})
-        assert over.is_error and "OVER_BUDGET" in over.content[0].text
+        assert not over.is_error and over.structured_content["cart"]["validation"] == "OVER_BUDGET"
+        preview = await session.call_tool("preview_order", {})
+        assert preview.is_error and "OVER_BUDGET" in preview.content[0].text
     run(url, token_of(headers), fn)
 
 

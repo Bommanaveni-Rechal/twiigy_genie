@@ -56,6 +56,13 @@ def test_register_login_and_profile(client):
     headers = {"Authorization": "Bearer " + login.json()["token"]}
     updated = client.put("/api/me", json={"diet": "jain", "city": "Bengaluru", "allergens": ["dairy"], "address": "2 Church Street", "default_budget": 350}, headers=headers)
     assert updated.json()["diet"] == "jain" and updated.json()["address"] == "2 Church Street"
+    renamed = client.put("/api/me", json={"name": "Riya Shah", "diet": "jain", "city": "Bengaluru", "allergens": ["dairy"], "address": "2 Church Street", "default_budget": 350}, headers=headers)
+    assert renamed.json()["name"] == "Riya Shah"
+    pinned = client.put("/api/me", json={
+        "diet": "jain", "city": "Bengaluru", "allergens": ["dairy"], "address": "2 Church Street",
+        "latitude": 12.975, "longitude": 77.605, "default_budget": 350,
+    }, headers=headers)
+    assert pinned.json()["latitude"] == 12.975 and pinned.json()["longitude"] == 77.605
 
 
 def test_diet_allergen_budget_and_closed(client, make_user):
@@ -66,7 +73,10 @@ def test_diet_allergen_budget_and_closed(client, make_user):
     assert add(client, veg, peanut).json()["detail"]["error"] == "ALLERGEN"
     dish = safe()
     assert add(client, veg, dish).status_code == 200
-    assert add(client, veg, dish, 5).json()["detail"]["error"] == "OVER_BUDGET"
+    over = add(client, veg, dish, 5)
+    assert over.status_code == 200
+    assert over.json()["validation"] == "OVER_BUDGET"
+    assert over.json()["items"]
     closed = next(d for d in RAW if d["restaurant_id"] not in OPEN and d["veg_type"] == "veg" and not d["allergens"])
     assert add(client, make_user("veg"), closed).json()["detail"]["error"] == "RESTAURANT_CLOSED"
 

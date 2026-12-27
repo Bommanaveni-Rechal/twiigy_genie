@@ -38,6 +38,7 @@ export function authMessage(code: string): string {
     BAD_PROFILE: "Check the diet, city, and budget, then try again.",
     UNAUTHENTICATED: "Sign in again to continue.",
     "Request failed": "Something went wrong. Try again.",
+    MAP_LOOKUP_FAILED: "Could not look up that location on OpenStreetMap. Try again.",
   };
   return messages[code] ?? code;
 }

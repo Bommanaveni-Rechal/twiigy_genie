@@ -66,6 +66,21 @@ class GeminiClient:
         )
         self.config = tool_config()
 
+    async def complete_text(self, prompt: str, max_output_tokens: int = 40) -> str:
+        response = await asyncio.wait_for(
+            self.client.aio.models.generate_content(
+                model=self.model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.8,
+                    max_output_tokens=max_output_tokens,
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                ),
+            ),
+            timeout=min(self.timeout, 8),
+        )
+        return (response.text or "").strip()
+
     async def verify_model(self) -> dict:
         info = await self.client.aio.models.get(model=self.model)
         return {"name": getattr(info, "name", self.model), "model": self.model}
@@ -84,7 +99,7 @@ class GeminiClient:
                 if not _retryable(exc) or attempt == 2:
                     raise _wrap(exc) from None
                 log.warning("gemini retry attempt=%s code=%s", attempt + 1, type(exc).__name__)
-                await asyncio.sleep(2.0 * (2 ** attempt) if getattr(exc, "code", None) == 429 else 0.5 * (2 ** attempt))
+                await asyncio.sleep(4.0 * (2 ** attempt) if getattr(exc, "code", None) == 429 else 0.5 * (2 ** attempt))
         raise _wrap(last_error)
 
     async def stream(self, contents: list):
@@ -119,7 +134,7 @@ class GeminiClient:
                 if not _retryable(exc) or attempt == 2:
                     raise _wrap(exc) from None
                 log.warning("gemini stream retry attempt=%s code=%s", attempt + 1, type(exc).__name__)
-                await asyncio.sleep(2.0 * (2 ** attempt) if getattr(exc, "code", None) == 429 else 0.5 * (2 ** attempt))
+                await asyncio.sleep(4.0 * (2 ** attempt) if getattr(exc, "code", None) == 429 else 0.5 * (2 ** attempt))
         raise _wrap(last_error)
 
 

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AddressPicker } from "@/components/AddressPicker";
+import { AppNav } from "@/components/AppNav";
+import { GenieStill } from "@/components/GenieStill";
 import { AllergenPicker, BudgetPicker, CityPicker, DietPicker, resolvedBudget } from "@/components/PreferenceFields";
 import { Button, Card, Notice, SectionHeading, Spinner, TextInput } from "@/components/ui";
 import { Me, api, token } from "@/lib/api";
+import { searchPlaces } from "@/lib/geo";
 import { authMessage, budgetChoice } from "@/lib/preferences";
 
 export default function ProfilePage() {
@@ -28,7 +31,20 @@ export default function ProfilePage() {
       setDraft(profile);
       setChoice(budgetChoice(profile.default_budget));
       setCustom(profile.default_budget ? String(profile.default_budget) : "");
-    }).catch(() => router.replace("/login")).finally(() => setLoading(false));
+    }).catch((err) => {
+      if (err instanceof Error && err.message === "UNAUTHENTICATED") router.replace("/login");
+      else setError(authMessage(err instanceof Error ? err.message : "Request failed"));
+    }).finally(() => setLoading(false));
+    function refresh() {
+      api<Me>("/api/me").then((profile) => {
+        setMe(profile);
+        setDraft(profile);
+        setChoice(budgetChoice(profile.default_budget));
+        setCustom(profile.default_budget ? String(profile.default_budget) : "");
+      }).catch(() => {});
+    }
+    window.addEventListener("twiggy-address-saved", refresh);
+    return () => window.removeEventListener("twiggy-address-saved", refresh);
   }, [router]);
 
   function reset() {
@@ -46,8 +62,12 @@ export default function ProfilePage() {
     if (!draft) return;
     setError("");
     setSaved("");
+    if (!draft.name.trim()) {
+      setError("Enter your name.");
+      return;
+    }
     if (!draft.address.trim()) {
-      setAddressError("Enter a delivery address.");
+      setAddressError("Search or pin a delivery address on the map.");
       return;
     }
     const budget = resolvedBudget(choice, custom);
@@ -57,13 +77,35 @@ export default function ProfilePage() {
     }
     setSaving(true);
     try {
+      let latitude = draft.latitude ?? null;
+      let longitude = draft.longitude ?? null;
+      let city = draft.city;
+      let savedAddress = draft.address.trim();
+      const addressChanged = savedAddress !== (me?.address || "").trim();
+      const coordsChanged = latitude !== (me?.latitude ?? null) || longitude !== (me?.longitude ?? null);
+      if (latitude == null || longitude == null || (addressChanged && !coordsChanged)) {
+        const matches = await searchPlaces(savedAddress, draft.city);
+        if (matches[0]) {
+          latitude = matches[0].latitude;
+          longitude = matches[0].longitude;
+          savedAddress = matches[0].label || savedAddress;
+          if (matches[0].city) city = matches[0].city;
+        } else if (latitude == null || longitude == null) {
+          setAddressError("Pick a matching OpenStreetMap result or pin the location on the map.");
+          setSaving(false);
+          return;
+        }
+      }
       const updated = await api<Me>("/api/me", {
         method: "PUT",
         json: {
+          name: draft.name.trim(),
           diet: draft.diet,
-          city: draft.city,
+          city,
           allergens: draft.allergens,
-          address: draft.address.trim(),
+          address: savedAddress,
+          latitude,
+          longitude,
           default_budget: budget,
         },
       });
@@ -80,30 +122,59 @@ export default function ProfilePage() {
   }
 
   if (loading) return <main className="grid min-h-screen place-items-center bg-ivory"><Spinner label="Loading your profile." /></main>;
-  if (!draft) return null;
+  if (!draft) {
+    return (
+      <div className="min-h-screen bg-ivory">
+        <AppNav />
+        <main className="page-shell-mid py-8 pb-24">{error ? <Notice tone="error">{error}</Notice> : <Spinner label="Loading your profile." />}</main>
+      </div>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-ivory px-4 py-8 font-sans text-ink">
-      <div className="mx-auto max-w-[900px]">
-        <Link href="/" className="text-sm font-medium text-forest">Back to Genie</Link>
-        <header className="mt-4 mb-8">
-          <h1 className="font-display text-3xl font-semibold">Your Profile</h1>
-          <p className="mt-2 text-sm text-muted">Manage your personal information and food preferences.</p>
+    <div className="min-h-screen bg-ivory font-sans text-ink">
+      <AppNav />
+      <main className="page-shell-mid py-8 pb-24">
+      <div>
+        <header className="mb-8 flex items-start gap-3">
+          <GenieStill pose={saved ? "thumbs" : "wave"} className="h-[clamp(3.25rem,8vw,4rem)] w-[clamp(3.25rem,8vw,4rem)] shrink-0" />
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-semibold sm:text-3xl">Your Profile</h1>
+            <p className="mt-2 text-sm text-muted">Manage your personal information and food preferences.</p>
+          </div>
         </header>
 
         <div className="space-y-4">
           <Card>
-            <SectionHeading title="Personal information" description="Name and email come from your account. City and address can be updated." />
+            <SectionHeading title="Personal information" description="Update your name, city, and address. Email stays the same." />
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextInput label="Full name" value={draft.name} readOnly />
+              <TextInput label="Full name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
               <TextInput label="Email" value={draft.email} readOnly />
             </div>
             <div className="mt-4">
               <p className="mb-3 text-sm font-medium">City</p>
-              <CityPicker value={draft.city} onChange={(city) => setDraft({ ...draft, city })} />
+              <CityPicker value={draft.city} onChange={(city) => setDraft({ ...draft, city, latitude: null, longitude: null })} />
             </div>
             <div className="mt-4">
-              <TextInput label="Delivery address" value={draft.address} error={addressError} onChange={(event) => { setDraft({ ...draft, address: event.target.value }); setAddressError(""); }} />
+              <AddressPicker
+                city={draft.city}
+                address={draft.address}
+                latitude={draft.latitude ?? null}
+                longitude={draft.longitude ?? null}
+                error={addressError}
+                onCity={(city) => setDraft((current) => current ? { ...current, city } : current)}
+                onAddressText={(address) => { setDraft((current) => current ? { ...current, address } : current); setAddressError(""); }}
+                onChange={(next) => {
+                  setDraft((current) => current ? {
+                    ...current,
+                    address: next.address,
+                    latitude: next.latitude,
+                    longitude: next.longitude,
+                    city: next.city || current.city,
+                  } : current);
+                  setAddressError("");
+                }}
+              />
             </div>
           </Card>
 
@@ -134,6 +205,7 @@ export default function ProfilePage() {
         {saving && <div className="mt-3 text-right"><Spinner label="Saving your profile." /></div>}
         {draft.usual_order && <p className="mt-6 text-sm text-muted">Usual order: {draft.usual_order.restaurant}</p>}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

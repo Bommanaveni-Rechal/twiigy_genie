@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { DietMark } from "@/components/DietMark";
 import { Button } from "@/components/ui";
-import { DishCard, cuisineImage, vegLabel } from "@/lib/commerce";
+import { DishCard, cuisineImage } from "@/lib/commerce";
 
-export function DishVisual({ cuisine, name, className = "h-40" }: { cuisine: string; name: string; className?: string }) {
+export function DishVisual({ cuisine, name, className = "aspect-[4/3] h-auto w-full" }: { cuisine: string; name: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
@@ -38,9 +39,7 @@ export function FoodCard({
         <div className="space-y-1 px-4 pt-3">
           <div className="flex items-start justify-between gap-2">
             <h2 className="line-clamp-2 font-display text-base font-semibold text-ink">{dish.name}</h2>
-            <span className={`mt-0.5 shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${dish.veg_type === "veg" ? "border-leaf text-leaf" : "border-danger text-danger"}`}>
-              {vegLabel(dish.veg_type)}
-            </span>
+            <DietMark vegType={dish.veg_type} className="mt-0.5 h-4 w-4" />
           </div>
           <p className="truncate text-sm text-muted">{dish.restaurant_name}</p>
           <p className="text-sm text-muted">{dish.cuisine} · {dish.restaurant_rating} · {dish.eta_minutes} min</p>

@@ -12,6 +12,10 @@ export function clearToken() {
   localStorage.removeItem("twiggy_token");
 }
 
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
   if (token()) headers.Authorization = `Bearer ${token()}`;
@@ -19,10 +23,32 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(init.json);
   }
-  const response = await fetch(API + path, { ...init, headers });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body?.detail?.error ?? "Request failed");
-  return body as T;
+  let lastError = "Request failed";
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(API + path, { ...init, headers });
+      if ((response.status === 502 || response.status === 503) && attempt < 2) {
+        lastError = "The server is waking up. Retrying.";
+        await wait(1500 * (attempt + 1));
+        continue;
+      }
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        if (token() && path !== "/api/auth/login") clearToken();
+        throw new Error(body?.detail?.error ?? "UNAUTHENTICATED");
+      }
+      if (!response.ok) throw new Error(body?.detail?.error ?? "Request failed");
+      return body as T;
+    } catch (err) {
+      if (err instanceof Error && err.message !== "Failed to fetch" && err.name !== "TypeError") throw err;
+      lastError = "Could not reach the server. If the site just woke up, wait a minute and try again.";
+      if (attempt < 2) {
+        await wait(1500 * (attempt + 1));
+        continue;
+      }
+    }
+  }
+  throw new Error(lastError);
 }
 
 export type Dish = {
@@ -104,6 +130,8 @@ export type Me = {
   email: string;
   address: string;
   city: string;
+  latitude?: number | null;
+  longitude?: number | null;
   diet: string;
   allergens: string[];
   default_budget: number | null;

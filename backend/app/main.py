@@ -13,6 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from . import config
 from .agent.gemini import get_client
 from .agent.orchestrator import run_turn, trim_contents
+from .agent.romanize import ReplyRomanizer, romanize_reply
 from .api import bearer, current_user, get_db, profile_json, router
 from .db import SessionLocal, engine, ensure_schema, utcnow
 from .importer import import_dataset
@@ -53,8 +54,8 @@ def _seed_demo(db):
     from .models import User as UserModel
     if db.scalar(select(UserModel).where(UserModel.email == "veg@twiggy.dev")):
         return
-    create_user(db, "Asha Rao", "veg@twiggy.dev", "TwiggyVeg#2026", "veg", "Bengaluru", ["peanut"], "12 MG Road", 400)
-    create_user(db, "Kabir Shah", "jain@twiggy.dev", "TwiggyJain#2026", "jain", "Mumbai", [], "14 Linking Road", 500)
+    create_user(db, "Asha Rao", "veg@twiggy.dev", "TwiggyVeg#2026", "veg", "Bengaluru", ["peanut"], "12 MG Road", 400, user_id="u_veg_twiggy_demo01")
+    create_user(db, "Kabir Shah", "jain@twiggy.dev", "TwiggyJain#2026", "jain", "Mumbai", [], "14 Linking Road", 500, user_id="u_jain_twiggy_demo1")
 
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
@@ -79,6 +80,7 @@ class ChatIn(BaseModel):
     confirm_order: bool = False
     approve_over_2000: bool = False
     language: str | None = None
+    group_code: str | None = None
 
 
 _CHAT_LOCKS: dict[str, float] = {}
@@ -105,54 +107,107 @@ async def chat(body: ChatIn, user: User = Depends(current_user), db=Depends(get_
     conversation = db.get(Conversation, body.conversation_id) if body.conversation_id else None
     if body.conversation_id and (not conversation or conversation.user_id != user.id):
         raise HTTPException(404, {"error": "CONVERSATION_NOT_FOUND"})
+    message = romanize_reply(body.message)
     if not conversation:
-        conversation = Conversation(id=secrets.token_hex(8), user_id=user.id, title=body.message[:80], state={})
+        conversation = Conversation(id=secrets.token_hex(8), user_id=user.id, title=message[:80], state={})
         db.add(conversation)
         db.commit()
-    db.add(Message(conversation_id=conversation.id, role="user", content=body.message))
+    user_message = Message(conversation_id=conversation.id, role="user", content=message)
+    db.add(user_message)
     db.commit()
+    db.refresh(user_message)
     profile = profile_json(db, user)
     pending = conversation.pending_confirmation
     state = dict(conversation.state or {})
     contents = list(state.get("contents") or [])
+    cart = commerce.view_cart(db, user)
+    rewinds = dict(state.get("rewinds") or {})
+    rewinds[str(user_message.id)] = {
+        "cart": [{"dish_id": item["dish_id"], "quantity": item["quantity"]} for item in cart["items"]],
+        "pending": pending,
+        "contents": contents,
+        "recommendations": state.get("recommendations") or [],
+        "constraints": state.get("constraints"),
+        "summary": state.get("summary"),
+        "placed_after_message_id": state.get("placed_after_message_id"),
+    }
+    state["rewinds"] = rewinds
+    conversation.state = state
+    db.commit()
     gemini = get_client()
     user_id = user.id
     conversation_id = conversation.id
+    user_message_id = user_message.id
     _CHAT_LOCKS[user_id] = utcnow().timestamp()
 
     async def stream():
         reply = []
+        romanizer = ReplyRomanizer()
         new_pending = pending
         new_state = state
         new_contents = contents
+        placed = False
+        genie_message_id = None
+        error_text = ""
         try:
             async for event in run_turn(
-                body.message, user_id=user_id, profile=profile, pending=pending, contents=contents,
+                message, user_id=user_id, profile=profile, pending=pending, contents=contents,
                 state=state, gemini=gemini, confirm_button=body.confirm_order, approve_over_2000=body.approve_over_2000,
-                language=body.language,
+                language=body.language, group_code=body.group_code,
             ):
                 if event["type"] == "text":
-                    reply.append(event["text"])
+                    cleaned = romanizer.feed(event["text"])
+                    if not cleaned:
+                        continue
+                    event = {**event, "text": cleaned}
+                    reply.append(cleaned)
                 if event["type"] == "pending":
                     new_pending = event.get("confirmation_id")
                 if event["type"] == "state":
+                    leftover = romanizer.flush()
+                    if leftover:
+                        reply.append(leftover)
+                        yield f"event: text\ndata: {json.dumps({'type': 'text', 'text': leftover})}\n\n"
                     new_contents = trim_contents(event.get("contents") or [])
                     new_state = event.get("state") or new_state
                     new_pending = event.get("pending", new_pending)
                     continue
                 if event["type"] == "order_placed":
+                    placed = True
                     event = {**event, "track": True}
+                if event["type"] == "error":
+                    error_text = event.get("message") or "Genie hit a problem. Please try again."
                 yield f"event: {event['type']}\ndata: {json.dumps(event, default=str)}\n\n"
+            leftover = romanizer.flush()
+            if leftover:
+                reply.append(leftover)
+                yield f"event: text\ndata: {json.dumps({'type': 'text', 'text': leftover})}\n\n"
             with SessionLocal() as write:
                 row = write.get(Conversation, conversation_id)
                 row.pending_confirmation = new_pending
-                row.state = {**new_state, "contents": _serialize_contents(new_contents)}
+                saved = {**new_state, "contents": _serialize_contents(new_contents), "rewinds": rewinds}
+                if placed:
+                    saved["placed_after_message_id"] = user_message_id
+                row.state = saved
                 row.updated_at = utcnow()
-                write.add(Message(conversation_id=row.id, role="genie", content=" ".join(reply)[:8000]))
+                saved_reply = " ".join(reply).strip() or error_text or "Genie could not reply. Please try again."
+                genie_message = Message(conversation_id=row.id, role="genie", content=saved_reply[:8000])
+                write.add(genie_message)
                 write.commit()
-            yield f"event: done\ndata: {json.dumps({'type': 'done', 'conversation_id': conversation_id})}\n\n"
+                write.refresh(genie_message)
+                genie_message_id = genie_message.id
+            yield f"event: done\ndata: {json.dumps({'type': 'done', 'conversation_id': conversation_id, 'user_message_id': user_message_id, 'genie_message_id': genie_message_id})}\n\n"
         except Exception:
+            error_text = "Genie hit a problem. Please try again."
             yield 'event: error\ndata: {"type": "error", "message": "Genie hit a problem. Please try again."}\n\n'
+            try:
+                with SessionLocal() as write:
+                    row = write.get(Conversation, conversation_id)
+                    if row:
+                        write.add(Message(conversation_id=row.id, role="genie", content=error_text))
+                        write.commit()
+            except Exception:
+                pass
         finally:
             _CHAT_LOCKS.pop(user_id, None)
 

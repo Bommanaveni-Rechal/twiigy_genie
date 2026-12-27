@@ -1,17 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { DishVisual } from "@/components/FoodCard";
+import { GenieStill, orderGenieMotion, orderGeniePose } from "@/components/GenieStill";
+import { OrderTracker } from "@/components/OrderTracker";
 import { Button, Notice, Spinner } from "@/components/ui";
-import { Cart, Preview } from "@/lib/api";
+import { Cart, Order, Preview } from "@/lib/api";
 import { commerceMessage } from "@/lib/commerce";
 
 export function CartPanel({
-  open, cart, preview, busy, error, notice, onClose, onQty, onRemove, onClear, onPreview, onApprove,
+  open, cart, preview, order, busy, error, notice, onClose, onQty, onRemove, onClear, onPreview, onApprove, onConfirm,
 }: {
   open: boolean;
   cart: Cart | null;
   preview: Preview | null;
+  order?: Order | null;
   busy: boolean;
   error: string;
   notice: string;
@@ -21,6 +23,7 @@ export function CartPanel({
   onClear: () => void;
   onPreview: () => void;
   onApprove: () => void;
+  onConfirm?: () => void;
 }) {
   if (!open) return null;
   const empty = !cart || cart.items.length === 0;
@@ -28,7 +31,7 @@ export function CartPanel({
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-ink/30">
       <button type="button" className="h-full flex-1" aria-label="Close cart" onClick={onClose} />
-      <aside className="flex h-full w-full max-w-md flex-col border-l border-line bg-white">
+      <aside className="flex h-full w-full max-w-[min(28rem,100%)] flex-col border-l border-line bg-white">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div>
             <h2 className="font-display text-xl font-semibold">Your cart</h2>
@@ -37,12 +40,13 @@ export function CartPanel({
           <button type="button" className="text-sm font-medium text-forest" onClick={onClose}>Close</button>
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {empty ? (
+          {empty && !order ? (
             <div className="rounded-xl border border-line bg-ivory p-6 text-center">
-              <p className="font-display text-lg font-semibold text-ink">Your cart is empty</p>
+              <GenieStill pose="wave" className="mx-auto h-20 w-20" />
+              <p className="mt-2 font-display text-lg font-semibold text-ink">Your cart is empty</p>
               <p className="mt-2 text-sm text-muted">Add a dish from Discover to start an order.</p>
             </div>
-          ) : <>
+          ) : empty ? null : <>
             <ul className="space-y-3">
               {cart.items.map((item) => (
                 <li key={item.dish_id} className="flex gap-3 rounded-xl border border-line p-3">
@@ -77,26 +81,46 @@ export function CartPanel({
           </>}
           {notice && <Notice tone="success">{notice}</Notice>}
           {error && <Notice tone="error">{error}</Notice>}
-          {cart?.validation && cart.validation !== "VALID" && cart.validation !== "EMPTY" && (
+          {cart?.validation && cart.validation !== "VALID" && cart.validation !== "EMPTY" && cart.validation !== "OVER_BUDGET" && (
             <Notice tone="error">{commerceMessage(cart.validation)}</Notice>
           )}
-          {preview && (
+          {order && (
             <div className="rounded-xl border border-line bg-ivory p-4 text-sm">
-              <p className="font-semibold">Order preview</p>
+              <div className="mb-3 flex items-center gap-3">
+                <GenieStill pose={orderGeniePose(order.status)} className={`h-14 w-14 ${orderGenieMotion(order.status)}`} />
+                <div>
+                  <p className="font-semibold">Order {order.order_id}</p>
+                  <p className="text-muted">{order.restaurant.name}</p>
+                </div>
+              </div>
+              <OrderTracker status={order.status} orderId={order.order_id} compact />
+            </div>
+          )}
+          {preview && !order && (
+            <div className="rounded-xl border border-line bg-ivory p-4 text-sm">
+              <div className="mb-2 flex items-center gap-3">
+                <GenieStill pose="plate" className="h-14 w-14" />
+                <p className="font-semibold">Order preview</p>
+              </div>
               <p className="mt-2">Total ₹{preview.total} · about {preview.eta_minutes} min</p>
               <p className="mt-1 text-muted">{preview.delivery_address}</p>
-              <p className="mt-2 text-muted">Confirm and place this order with Genie. Discover only creates the preview.</p>
-              <Link href="/" className="mt-2 inline-block font-medium text-forest">Open Genie to confirm</Link>
+              <p className="mt-2 text-muted">Review this preview, then confirm to place the order.</p>
             </div>
           )}
           {busy && <Spinner label="Updating your cart." />}
         </div>
         <div className="space-y-2 border-t border-line px-5 py-4">
-          {!empty && <Button type="button" variant="ghost" block disabled={busy} onClick={onClear}>Clear cart</Button>}
-          {cart?.validation === "HIGH_VALUE_APPROVAL_REQUIRED" && (
+          {!empty && !order && <Button type="button" variant="ghost" block disabled={busy} onClick={onClear}>Clear cart</Button>}
+          {cart?.validation === "HIGH_VALUE_APPROVAL_REQUIRED" && !order && (
             <Button type="button" variant="ghost" block disabled={busy} onClick={onApprove}>I approve an order above ₹2,000</Button>
           )}
-          <Button type="button" block disabled={busy || empty} onClick={onPreview}>Preview order</Button>
+          {order ? (
+            <Button type="button" block onClick={onClose}>Done</Button>
+          ) : preview && onConfirm ? (
+            <Button type="button" block disabled={busy} onClick={onConfirm}>Confirm order</Button>
+          ) : (
+            <Button type="button" block disabled={busy || empty} onClick={onPreview}>Preview order</Button>
+          )}
         </div>
       </aside>
     </div>

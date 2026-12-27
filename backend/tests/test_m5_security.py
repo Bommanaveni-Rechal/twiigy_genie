@@ -153,7 +153,10 @@ def test_12_order_exceeds_budget(client, make_user):
     quantity = qty_for(dish, 600)
     if dish["price"] * quantity <= 500:
         quantity = min(20, quantity + 1)
-    assert error_code(add(client, headers, dish, quantity)) == "OVER_BUDGET"
+    added = add(client, headers, dish, quantity)
+    assert added.status_code == 200
+    assert added.json()["validation"] == "OVER_BUDGET"
+    assert error_code(client.post("/api/orders/preview", headers=headers)) == "OVER_BUDGET"
 
 
 def test_13_frontend_total_is_ignored(client, make_user):
@@ -173,8 +176,10 @@ def test_14_gemini_cannot_override_budget(client, make_user):
     with SessionLocal() as db:
         from app.models import User
         user = db.get(User, user_id)
-        blocked = execute(db, user, "add_to_cart", {"dish_id": dish["id"], "quantity": quantity}, pending=None, approved=False, approve_over_2000=True)
-        assert blocked["error"] == "OVER_BUDGET"
+        added = execute(db, user, "add_to_cart", {"dish_id": dish["id"], "quantity": quantity}, pending=None, approved=False, approve_over_2000=True)
+        assert added["ok"] and added["cart"]["validation"] == "OVER_BUDGET"
+        preview = execute(db, user, "prepare_order", {}, pending=None, approved=False, approve_over_2000=True)
+        assert preview["error"] == "OVER_BUDGET"
 
 
 def test_15_high_value_independent_of_budget(client, make_user):
@@ -196,8 +201,10 @@ def test_16_budget_independent_of_high_value(client, make_user):
     dish = safe()
     quantity = qty_for(dish, 600)
     assert dish["price"] * quantity < 2000
-    assert error_code(add(client, headers, dish, quantity)) == "OVER_BUDGET"
-    assert error_code(client.post("/api/orders/preview", json={"approve_high_value": True}, headers=headers)) in {"EMPTY_CART", "OVER_BUDGET"}
+    added = add(client, headers, dish, quantity)
+    assert added.status_code == 200
+    assert added.json()["validation"] == "OVER_BUDGET"
+    assert error_code(client.post("/api/orders/preview", json={"approve_high_value": True}, headers=headers)) == "OVER_BUDGET"
 
 
 def test_17_valid_approval_places_order(client, make_user):

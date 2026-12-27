@@ -134,7 +134,8 @@ def search(
                 continue
             matched.append(item)
         if matched:
-            matched.sort(key=lambda row: (-row["rating"], row["price"]))
+            needle = (query or "").lower()
+            matched.sort(key=lambda row: (0 if needle and needle in row["name"].lower() else 1, -row["rating"], row["price"]))
             out.append({**restaurant_json(user, restaurant), "eta_minutes": min(x["eta_minutes"] for x in matched), "dishes": matched[:5]})
     out.sort(key=lambda row: (-row["rating"], row["eta_minutes"]))
     return out[:limit]
@@ -169,7 +170,7 @@ def active_cart(db: Session, user: User) -> Cart:
     return cart
 
 
-def _validate(db, user, quantities: dict[str, int], approved: bool, *, audit_failures: bool = True) -> int:
+def _validate(db, user, quantities: dict[str, int], approved: bool, *, audit_failures: bool = True, enforce_budget: bool = True) -> int:
     diet, allergies, budget = _prefs(user)
     dishes = {d.id: d for d in db.scalars(select(Dish).where(Dish.id.in_(list(quantities))))} if quantities else {}
     if len(dishes) != len(quantities):
@@ -178,7 +179,7 @@ def _validate(db, user, quantities: dict[str, int], approved: bool, *, audit_fai
     restaurant_id = next((dish.restaurant_id for dish, _ in lines), None)
     is_open = db.get(Restaurant, restaurant_id).is_open if restaurant_id else True
     try:
-        return rules.check_order(lines, diet=diet, allergies=allergies, budget=budget, is_open=is_open, high_value_approved=approved)
+        return rules.check_order(lines, diet=diet, allergies=allergies, budget=budget if enforce_budget else None, is_open=is_open, high_value_approved=approved)
     except Violation as exc:
         if audit_failures:
             event = {
@@ -269,7 +270,7 @@ def set_quantity(db, user, dish_id: str, quantity: int, *, add=False):
     else:
         quantities[dish_id] = new_qty
     if quantities:
-        _validate(db, user, quantities, approved=True)
+        _validate(db, user, quantities, approved=True, enforce_budget=False)
     _set_items(db, cart, quantities)
     _invalidate_confirmations(db, user.id)
     db.commit()

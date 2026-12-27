@@ -10,7 +10,7 @@ from ..dataset import INJECTION
 from ..guardrails import audit
 from ..guardrails.rules import Violation
 from ..models import Dish, Order, Restaurant, User
-from ..services import commerce
+from ..services import commerce, extras
 from .declarations import TOOL_NAMES
 
 DISH_RE = re.compile(r"^D[0-9]{4}$")
@@ -125,7 +125,7 @@ def sanitize_result(value):
     return value
 
 
-def execute(db: Session, user: User, name: str, args: dict | None, *, pending: str | None, approved: bool, approve_over_2000: bool) -> dict:
+def execute(db: Session, user: User, name: str, args: dict | None, *, pending: str | None, approved: bool, approve_over_2000: bool, group_code: str | None = None) -> dict:
     if name not in TOOL_NAMES:
         audit.record("unauthorized_tool", user_id=user.id, detail="UNKNOWN_TOOL")
         return _fail("UNKNOWN_TOOL")
@@ -134,7 +134,7 @@ def execute(db: Session, user: User, name: str, args: dict | None, *, pending: s
         audit.record("unauthorized_tool", user_id=user.id, detail="BAD_ARGUMENTS")
         return _fail("BAD_ARGUMENTS")
     try:
-        return sanitize_result(_dispatch(db, user, name, raw, pending=pending, approved=approved, approve_over_2000=approve_over_2000))
+        return sanitize_result(_dispatch(db, user, name, raw, pending=pending, approved=approved, approve_over_2000=approve_over_2000, group_code=group_code))
     except ValidationError:
         audit.record("unauthorized_tool", user_id=user.id, detail="BAD_ARGUMENTS")
         return _fail("BAD_ARGUMENTS")
@@ -142,7 +142,7 @@ def execute(db: Session, user: User, name: str, args: dict | None, *, pending: s
         return _fail(exc.code)
 
 
-def _dispatch(db, user, name, raw, *, pending, approved, approve_over_2000):
+def _dispatch(db, user, name, raw, *, pending, approved, approve_over_2000, group_code=None):
     if name == "get_user_profile":
         profile = profile_json(db, user)
         return _ok({
@@ -201,22 +201,36 @@ def _dispatch(db, user, name, raw, *, pending, approved, approve_over_2000):
             return _fail("DISH_NOT_FOUND")
         return _ok({"item": _dish_card(user, commerce.dish_json(user, dish), commerce.restaurant_json(user, dish.restaurant))})
     if name == "get_cart":
+        if group_code:
+            return _ok({"cart": extras.group_cart(db, user, group_code)})
         return _ok({"cart": commerce.view_cart(db, user)})
     if name == "add_to_cart":
         body = AddIn.model_validate(raw)
         if not DISH_RE.match(body.dish_id):
             return _fail("BAD_ARGUMENTS")
+        if group_code:
+            extras.add_group_item(db, user, group_code, body.dish_id, body.quantity)
+            return _ok({"cart": extras.group_cart(db, user, group_code)})
         return _ok({"cart": commerce.set_quantity(db, user, body.dish_id, body.quantity, add=True)})
     if name == "update_cart_item":
         body = QtyIn.model_validate(raw)
+        if group_code:
+            extras.remove_group_dish(db, user, group_code, body.dish_id)
+            if body.quantity > 0:
+                extras.add_group_item(db, user, group_code, body.dish_id, body.quantity)
+            return _ok({"cart": extras.group_cart(db, user, group_code)})
         return _ok({"cart": commerce.set_quantity(db, user, body.dish_id, body.quantity)})
     if name == "remove_from_cart":
         body = DishIn.model_validate(raw)
+        if group_code:
+            return _ok({"cart": extras.remove_group_dish(db, user, group_code, body.dish_id)})
         return _ok({"cart": commerce.set_quantity(db, user, body.dish_id, 0)})
     if name == "clear_cart":
+        if group_code:
+            return _ok({"cart": extras.clear_group_mine(db, user, group_code)})
         return _ok({"cart": commerce.clear_cart(db, user)})
     if name == "calculate_order_total":
-        cart = commerce.view_cart(db, user)
+        cart = extras.group_cart(db, user, group_code) if group_code else commerce.view_cart(db, user)
         return _ok({"subtotal": cart["total"], "delivery_fee": cart["delivery_fee"], "taxes": cart["taxes"], "total": cart["total"], "validation": cart["validation"]})
     if name == "estimate_delivery_time":
         body = EtaIn.model_validate(raw)
@@ -229,9 +243,13 @@ def _dispatch(db, user, name, raw, *, pending, approved, approve_over_2000):
         return _ok({"eta_minutes": cart["eta_minutes"], "restaurant": cart["restaurant"]})
     if name == "prepare_order":
         PrepareIn.model_validate(raw)
+        if group_code:
+            return _fail("CONFIRMATION_REQUIRED")
         preview = commerce.preview_order(db, user, approve_high_value=bool(approve_over_2000))
         return _ok({"preview": preview})
     if name == "confirm_order":
+        if group_code:
+            return _fail("CONFIRMATION_REQUIRED")
         body = ConfirmIn.model_validate(raw)
         if not approved or not pending:
             return _fail("CONFIRMATION_REQUIRED")

@@ -84,6 +84,36 @@ def test_chat_requires_auth(client):
     assert client.post("/api/chat", json={"message": "hello"}).status_code == 401
 
 
+def test_edit_sent_message_rewinds_chat_and_cart(client, make_user):
+    headers = make_user("veg", [], "Bengaluru", 400)
+    first = client.post("/api/chat", json={"message": "something spicy under 300"}, headers=headers)
+    events = read_sse(first)
+    conversation = next(event["conversation_id"] for event in events if event["type"] == "done")
+    user_message_id = next(event["user_message_id"] for event in events if event["type"] == "done")
+    assert client.get("/api/cart", headers=headers).json()["items"]
+    rewind = client.post(f"/api/conversations/{conversation}/rewind", json={"message_id": user_message_id}, headers=headers)
+    assert rewind.status_code == 200
+    assert rewind.json()["cart"]["items"] == []
+    saved = client.get(f"/api/conversations/{conversation}", headers=headers).json()
+    assert saved["messages"] == []
+    second = client.post("/api/chat", json={"message": "find dosa", "conversation_id": conversation}, headers=headers)
+    assert second.status_code == 200
+    edited_id = next(event["user_message_id"] for event in read_sse(second) if event["type"] == "done")
+    again = client.post(f"/api/conversations/{conversation}/rewind", json={"message_id": edited_id}, headers=headers)
+    assert again.status_code == 200
+    third = client.post("/api/chat", json={"message": "something spicy under 300", "conversation_id": conversation}, headers=headers)
+    assert any(event["type"] == "order_preview" for event in read_sse(third))
+
+
+def test_other_user_cannot_rewind_message(client, make_user):
+    headers = make_user("veg", [], "Pune", 400)
+    events = read_sse(client.post("/api/chat", json={"message": "find dosa"}, headers=headers))
+    conversation = next(event["conversation_id"] for event in events if event["type"] == "done")
+    message_id = next(event["user_message_id"] for event in events if event["type"] == "done")
+    other = make_user("veg", [], "Pune", 400)
+    assert client.post(f"/api/conversations/{conversation}/rewind", json={"message_id": message_id}, headers=other).status_code == 404
+
+
 def test_gemini_timeout_is_reported(client, make_user):
     gemini.set_override(ScriptedGemini(fail="timeout"))
     headers = make_user("veg", [], "Pune", 400)

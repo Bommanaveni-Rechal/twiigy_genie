@@ -1,5 +1,7 @@
 "use client";
 
+import { CuisineCard } from "@/components/CuisineCard";
+import { DietMark } from "@/components/DietMark";
 import { Chip } from "@/components/ui";
 import { CUISINES, DiscoverFilters, DietFilter } from "@/lib/commerce";
 
@@ -31,18 +33,19 @@ export function DiscoverFiltersBar({
               key={value}
               type="button"
               onClick={() => onFilters({ ...filters, diet: value })}
-              className={`h-9 rounded-lg px-3 text-sm font-medium ${filters.diet === value ? "bg-forest text-white" : "text-ink hover:bg-ivory"}`}
+              aria-label={label}
+              className={`inline-flex h-9 items-center justify-center rounded-lg px-3 text-sm font-medium ${filters.diet === value ? "bg-forest text-white" : "text-ink hover:bg-ivory"}`}
             >
-              {label}
+              {value === "all" ? label : <DietMark vegType={value === "veg" ? "veg" : "nonveg"} invert={filters.diet === value} />}
             </button>
           ))}
         </div>
       </div>
       <div>
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Cuisine</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {CUISINES.map((item) => (
-            <Chip key={item} selected={cuisines.includes(item)} label={item} onClick={() => toggleCuisine(item)} />
+            <CuisineCard key={item} name={item} selected={cuisines.includes(item)} onClick={() => toggleCuisine(item)} />
           ))}
         </div>
       </div>

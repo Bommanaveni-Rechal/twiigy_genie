@@ -51,7 +51,7 @@ It previews after every successful cart change, then stops. "ok", "sure", "looks
 
 ## Bonus features
 
-Hinglish is a prompt and confirmation-rule change. Chat accepts an optional `language` field (`auto`, `english`, `hindi`, `hinglish`) and the orchestrator tells Gemini which reply language to use. Diet, allergen, and confirmation checks stay in the backend.
+Hinglish and Telugu + English are prompt, confirmation-rule, and reply-cleanup changes. Chat accepts an optional `language` field (`auto`, `english`, `hinglish`, `telugu`) and the orchestrator tells Gemini to reply in English letters. Hindi input gets Hinglish, not full Hindi. Telugu input gets Telugu mixed with English. If a reply still contains Devanagari or Telugu script, the chat stream converts it to English letters before the browser shows it. Diet, allergen, and confirmation checks stay in the backend.
 
 Voice uses the browser Speech Recognition and Speech Synthesis APIs. Recognized text is written into the chat input so it can be edited. In voice conversation mode it is then sent through the same `/api/chat` Gemini path as typed messages. Starting the microphone interrupts a spoken reply. After Genie finishes speaking, voice conversation listens again.
 

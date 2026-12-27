@@ -6,6 +6,7 @@ import time
 from ..db import SessionLocal
 from ..guardrails import audit
 from ..models import User
+from .fallback import run as fallback_run
 from .gemini import GeminiError, function_response_content, user_content
 from .prompt import is_confirm
 from .tools import execute
@@ -65,17 +66,30 @@ def context_note(profile: dict, state: dict, language: str | None = None) -> str
             lines.append(f"{index}. {item.get('id')} {item.get('name')} ₹{item.get('price')} from {item.get('restaurant_name')}")
     if state.get("constraints"):
         lines.append("Active constraints: " + json.dumps(state["constraints"]))
-    if language and language != "auto":
-        lines.append("Preferred reply language: " + language)
+    if state.get("group_code"):
+        lines.append(
+            f"Active group order {state['group_code']}. Add dishes to the group cart. "
+            "Do not place a personal order. The host reviews the combined cart."
+        )
+    if language == "hinglish" or language == "hindi":
+        lines.append("Preferred reply language: Hinglish in English letters only. Do not write Hindi or Devanagari.")
+    elif language == "telugu":
+        lines.append("Preferred reply language: Telugu mixed with English, in English letters only. Do not write Telugu script.")
+    elif language == "english":
+        lines.append("Preferred reply language: English.")
     else:
-        lines.append("Preferred reply language: match the user's latest English, Hindi or Hinglish.")
+        lines.append("Preferred reply language: English if the user wrote English; Hinglish in English letters if the user wrote Hindi or Hinglish; Telugu + English in English letters if the user wrote Telugu. Never reply in full Hindi or full Telugu script.")
     return "\n".join(lines)
 
 
 async def run_turn(message: str, *, user_id: str, profile: dict, pending: str | None, contents: list,
-                   state: dict, gemini, confirm_button=False, approve_over_2000=False, language=None):
+                   state: dict, gemini, confirm_button=False, approve_over_2000=False, language=None, group_code=None):
     if gemini is None:
-        yield {"type": "error", "message": "Gemini is not configured on the server."}
+        async for event in fallback_run(
+            message, user_id=user_id, profile=profile, pending=pending, state=state,
+            confirm_button=confirm_button, approve_over_2000=approve_over_2000, group_code=group_code,
+        ):
+            yield event
         return
 
     approved = bool(pending) and (confirm_button or is_confirm(message))
@@ -84,6 +98,8 @@ async def run_turn(message: str, *, user_id: str, profile: dict, pending: str | 
         + context_note(profile, state, language) + "\n\nUser: " + message
     )]
     new_state = dict(state)
+    if group_code:
+        new_state["group_code"] = group_code
     new_pending = pending
     tool_calls = 0
     per_tool: dict[str, int] = {}
@@ -122,6 +138,7 @@ async def run_turn(message: str, *, user_id: str, profile: dict, pending: str | 
                         result = execute(
                             db, user, name, args,
                             pending=new_pending, approved=approved, approve_over_2000=approve_over_2000,
+                            group_code=new_state.get("group_code"),
                         )
                     elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
                     failed = not result.get("ok")
@@ -169,4 +186,14 @@ async def run_turn(message: str, *, user_id: str, profile: dict, pending: str | 
             working.append(function_response_content(results))
         yield {"type": "state", "contents": working, "state": new_state, "pending": new_pending}
     except GeminiError as exc:
-        yield {"type": "error", "message": exc.message, "code": exc.code}
+        log.warning("gemini failed code=%s; using menu fallback", exc.code)
+        produced = False
+        async for event in fallback_run(
+            message, user_id=user_id, profile=profile, pending=pending, state=state,
+            confirm_button=confirm_button, approve_over_2000=approve_over_2000, group_code=group_code,
+        ):
+            if event.get("type") == "text" and event.get("text"):
+                produced = True
+            yield event
+        if not produced:
+            yield {"type": "error", "message": exc.message, "code": exc.code}

@@ -12,7 +12,7 @@ export function CuisineCard({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`group w-36 shrink-0 overflow-hidden rounded-xl border bg-white text-left transition duration-200 sm:w-auto ${
+      className={`group w-full overflow-hidden rounded-xl border bg-white text-left transition duration-200 ${
         selected ? "border-leaf ring-2 ring-leaf/30" : "border-line hover:border-forest hover:shadow-sm"
       }`}
     >
