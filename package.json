@@ -1,0 +1,8 @@
+{
+  "name": "twiggy-genie",
+  "private": true,
+  "scripts": {
+    "eval": "python evals/run.py",
+    "eval:report": "python evals/run.py --report"
+  }
+}

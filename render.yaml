@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: twiigy-genie-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: SIMULATOR
+        value: "1"
+      - key: PUBLIC_URL
+        fromService:
+          type: web
+          name: twiigy-genie-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: CORS_ORIGINS
+        fromService:
+          type: web
+          name: twiigy-genie-web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  - type: web
+    name: twiigy-genie-web
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "20.18.1"
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: twiigy-genie-api
+          envVarKey: RENDER_EXTERNAL_URL

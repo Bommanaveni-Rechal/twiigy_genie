@@ -1,0 +1,13 @@
+.env
+.env.local
+.venv
+__pycache__/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+.next/
+frontend/.env.local
+frontend/tsconfig.tsbuildinfo
+evals/_framework_tmp/
